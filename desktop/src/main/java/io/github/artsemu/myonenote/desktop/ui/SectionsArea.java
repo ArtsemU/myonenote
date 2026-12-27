@@ -1,12 +1,17 @@
 package io.github.artsemu.myonenote.desktop.ui;
 
+import static io.github.artsemu.myonenote.desktop.ui.UiParts.setShown;
+import static io.github.artsemu.myonenote.desktop.ui.UiParts.wrappedLabel;
+
 import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.core.model.Section;
 import io.github.artsemu.myonenote.core.service.NoteService;
 import io.github.artsemu.myonenote.core.service.OperationRefusedException;
 
+import java.util.List;
+import java.util.function.Consumer;
+
 import javafx.geometry.Side;
-import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -24,6 +29,7 @@ class SectionsArea extends VBox {
 
     private final NoteService service;
     private final Appearance appearance;
+    private final Consumer<Section> onSelected;
 
     private final ListView<Section> list = new ListView<>();
     private final Label renameError = wrappedLabel("section-rename-error", "");
@@ -35,16 +41,27 @@ class SectionsArea extends VBox {
     private final Label nameError = wrappedLabel("section-name-error", "");
     private final VBox nameForm = createNameForm();
 
-    SectionsArea(NoteService service, Appearance appearance) {
+    /** True while the list is redrawn: selection changes are not made by the user then. */
+    private boolean redrawing;
+
+    /** @param onSelected gets the selected section after every change of it, or null if there is none */
+    SectionsArea(NoteService service, Appearance appearance, Consumer<Section> onSelected) {
         this.service = service;
         this.appearance = appearance;
+        this.onSelected = onSelected;
 
         setId("sections-area");
         getStyleClass().add("area");
 
         list.setId("section-list");
+        list.getStyleClass().add("note-list");
         list.setPlaceholder(wrappedLabel("no-sections-hint", "No sections yet. Create the first one."));
         list.setCellFactory(view -> new SectionCell());
+        list.getSelectionModel().selectedItemProperty().addListener((property, oldSection, newSection) -> {
+            if (!redrawing) {
+                onSelected.accept(newSection);
+            }
+        });
         VBox.setVgrow(list, Priority.ALWAYS);
 
         createButton.setId("create-section-button");
@@ -54,7 +71,7 @@ class SectionsArea extends VBox {
         getChildren().addAll(list, renameError, createButton, limitHint, nameForm);
         showError(renameError, "");
         closeNameForm();
-        refresh();
+        refresh(null);
     }
 
     private VBox createNameForm() {
@@ -95,15 +112,16 @@ class SectionsArea extends VBox {
 
     /** On a refusal the form stays open with the typed text. */
     private void createSection() {
+        Section created;
         try {
-            service.createSection(nameField.getText());
+            created = service.createSection(nameField.getText());
         } catch (OperationRefusedException e) {
             showError(nameError, e.getMessage());
             nameField.requestFocus();
             return;
         }
         closeNameForm();
-        refresh();
+        refresh(created.id());
         list.scrollTo(list.getItems().size() - 1);
     }
 
@@ -133,20 +151,35 @@ class SectionsArea extends VBox {
             return;
         }
         cancelRename();
-        refresh();
+        refresh(selectedId());
         list.requestFocus();
     }
 
     private void changeColor(Section section, NoteColor color) {
         service.changeSectionColor(section.id(), color);
-        refresh();
+        refresh(selectedId());
     }
 
     private void delete(Section section) {
-        if (new DeleteSectionDialog(getScene().getWindow(), section.name(), appearance).isConfirmed()) {
+        int pageCount = service.pages(section.id()).size();
+        if (new DeleteSectionDialog(getScene().getWindow(), section.name(), pageCount, appearance).isConfirmed()) {
+            int index = list.getItems().indexOf(section);
+            String selected = selectedId();
             service.deleteSection(section.id());
-            refresh();
+            boolean selectedIsLeft = selected != null && !selected.equals(section.id());
+            refresh(selectedIsLeft ? selected : neighborId(index));
         }
+    }
+
+    /** Returns the section that took the place of the deleted one, or the last one, or null if none are left. */
+    private String neighborId(int deletedIndex) {
+        List<Section> left = service.sections();
+        return left.isEmpty() ? null : left.get(Math.min(deletedIndex, left.size() - 1)).id();
+    }
+
+    private String selectedId() {
+        Section section = list.getSelectionModel().getSelectedItem();
+        return section == null ? null : section.id();
     }
 
     private SectionMenu createMenu(Section section) {
@@ -158,31 +191,27 @@ class SectionsArea extends VBox {
     }
 
     /** The list on the screen is always what the service has now. */
-    private void refresh() {
+    private void refresh(String idToSelect) {
+        redrawing = true;
         list.getItems().setAll(service.sections());
+        list.getSelectionModel().clearSelection();
+        for (Section section : list.getItems()) {
+            if (section.id().equals(idToSelect)) {
+                list.getSelectionModel().select(section);
+            }
+        }
+        redrawing = false;
+
         boolean canCreate = service.canCreateSection();
         createButton.setDisable(!canCreate);
         setShown(limitHint, !canCreate);
+        onSelected.accept(list.getSelectionModel().getSelectedItem());
     }
 
     /** An empty reason hides the label. */
     private static void showError(Label label, String reason) {
         label.setText(reason);
         setShown(label, !reason.isEmpty());
-    }
-
-    /** A hidden node takes no space. */
-    private static void setShown(Node node, boolean shown) {
-        node.setVisible(shown);
-        node.setManaged(shown);
-    }
-
-    private static Label wrappedLabel(String id, String text) {
-        Label label = new Label(text);
-        label.setId(id);
-        label.setWrapText(true);
-        label.setMinHeight(Region.USE_PREF_SIZE);
-        return label;
     }
 
     /** Shows the name of a section on its color and the "..." button. While renaming, a field instead. */

@@ -15,9 +15,9 @@ class DeleteSectionDialog {
 
     private final Alert alert;
 
-    DeleteSectionDialog(Window owner, String sectionName, Appearance appearance) {
+    DeleteSectionDialog(Window owner, String sectionName, int pageCount, Appearance appearance) {
         alert = new Alert(Alert.AlertType.CONFIRMATION,
-                "The section will be deleted. This cannot be undone.", DELETE, ButtonType.CANCEL);
+                pagesText(pageCount) + " This cannot be undone.", DELETE, ButtonType.CANCEL);
         alert.initOwner(owner);
         alert.setTitle(DesktopUi.TITLE);
         alert.setHeaderText("Delete section \"" + sectionName + "\"?");
@@ -34,6 +34,14 @@ class DeleteSectionDialog {
         cancel.setId("cancel-delete-section-button");
         cancel.setDefaultButton(true);
         alert.setOnShown(event -> cancel.requestFocus());
+    }
+
+    private static String pagesText(int pageCount) {
+        return switch (pageCount) {
+            case 0 -> "The section has no pages.";
+            case 1 -> "The section and its 1 page will be deleted.";
+            default -> "The section and its " + pageCount + " pages will be deleted.";
+        };
     }
 
     boolean isConfirmed() {

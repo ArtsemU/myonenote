@@ -17,7 +17,6 @@ class SectionMenu extends ContextMenu {
     SectionMenu(NoteColor current, Appearance appearance,
                 Runnable onRename, Consumer<NoteColor> onColor, Runnable onDelete) {
         setId("section-menu");
-        setStyle(appearance.textColorStyle());
 
         MenuItem rename = new MenuItem("Rename");
         rename.setId("rename-section-item");
@@ -29,8 +28,7 @@ class SectionMenu extends ContextMenu {
         for (NoteColor color : NoteColor.values()) {
             RadioMenuItem item = new RadioMenuItem(color.name(), sample(color, appearance));
             item.setId("section-color-" + color.name());
-            // A submenu is a window of its own and does not get the style of this menu.
-            item.setStyle(appearance.textColorStyle());
+            styleText(item, appearance);
             item.setToggleGroup(group);
             item.setSelected(color == current);
             item.setOnAction(event -> onColor.accept(color));
@@ -42,6 +40,13 @@ class SectionMenu extends ContextMenu {
         delete.setOnAction(event -> onDelete.run());
 
         getItems().addAll(rename, colors, delete);
+        getItems().forEach(item -> styleText(item, appearance));
+    }
+
+    /** Styles each item: a submenu is a window of its own and does not get the style of the menu. */
+    private static void styleText(MenuItem item, Appearance appearance) {
+        item.getStyleClass().add("section-menu-item");
+        item.setStyle(appearance.textColorStyle());
     }
 
     private static Region sample(NoteColor color, Appearance appearance) {
