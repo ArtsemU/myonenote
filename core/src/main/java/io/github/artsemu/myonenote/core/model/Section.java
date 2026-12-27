@@ -9,14 +9,14 @@ import java.time.Instant;
  *
  * @param id required
  * @param name trimmed on creation, must not be empty
- * @param color index in the palette, starting from 0
+ * @param color required
  * @param createdAt required
  */
-public record Section(String id, String name, int color, Instant createdAt) {
+public record Section(String id, String name, NoteColor color, Instant createdAt) {
 
     /**
-     * @throws InvalidSectionException if the name is empty or the color is negative
-     * @throws IllegalArgumentException if the id or the creation date is missing, which is a bug in code
+     * @throws InvalidSectionException if the name is empty
+     * @throws IllegalArgumentException if the id, the color or the creation date is missing, which is a bug in code
      */
     public Section {
         if (id == null || id.isBlank()) {
@@ -26,8 +26,8 @@ public record Section(String id, String name, int color, Instant createdAt) {
         if (name.isEmpty()) {
             throw new InvalidSectionException("Section name must not be empty");
         }
-        if (color < 0) {
-            throw new InvalidSectionException("Section color must not be negative");
+        if (color == null) {
+            throw new IllegalArgumentException("Section color is required");
         }
         if (createdAt == null) {
             throw new IllegalArgumentException("Section creation date is required");
@@ -38,7 +38,7 @@ public record Section(String id, String name, int color, Instant createdAt) {
         return new Section(id, newName, color, createdAt);
     }
 
-    public Section withColor(int newColor) {
+    public Section withColor(NoteColor newColor) {
         return new Section(id, name, newColor, createdAt);
     }
 }

@@ -33,6 +33,12 @@ After the MVP: calendar, kanban, Markdown and Mermaid display, search, Android.
 
 The build and tests are green, Arty has checked it by hand, there is a journal entry, and Git has a tag. New ideas that come up mid-version go to later versions.
 
+## Decision: v2 and v3 go feature by feature
+
+- Order: window with sections, section actions, then pages (core first, then UI). UI tests and the reviewer check come after that.
+- Why: the UI is visible as early as possible, and every feature is checked by hand right away.
+- Cost: until the UI tests exist, UI mistakes are caught only by hand. Unit tests for core are still written together with the code.
+
 ## Decision: Desktop before Storage
 
 - Why: the UI is visible as early as v3, so its usability and mistakes in core show up before the file format is fixed.

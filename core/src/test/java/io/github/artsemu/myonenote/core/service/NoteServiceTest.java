@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.artsemu.myonenote.core.model.Limits;
+import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.core.model.Section;
 
 import java.time.Clock;
@@ -17,6 +18,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -26,10 +28,9 @@ class NoteServiceTest {
 
     private static final int MAX_SECTIONS = 4;
     private static final int MAX_NAME_LENGTH = 20;
-    private static final int PALETTE_SIZE = 10;
 
     private final NoteService service = new NoteService(
-            new TestClock(), new Limits(MAX_SECTIONS, MAX_NAME_LENGTH, PALETTE_SIZE));
+            new TestClock(), new Limits(MAX_SECTIONS, MAX_NAME_LENGTH));
     private Instant currentTime = NOW;
 
     @Test
@@ -172,11 +173,11 @@ class NoteServiceTest {
         Section work = service.createSection("Work");
         Section home = service.createSection("Home");
         Section archive = service.createSection("Archive");
-        service.changeSectionColor(home.id(), 4);
+        service.changeSectionColor(home.id(), NoteColor.GREEN);
 
         service.renameSection(home.id(), "Family");
 
-        Section expected = new Section(home.id(), "Family", 4, home.createdAt());
+        Section expected = new Section(home.id(), "Family", NoteColor.GREEN, home.createdAt());
         assertEquals(List.of(work, expected, archive), service.sections());
     }
 
@@ -236,60 +237,41 @@ class NoteServiceTest {
     }
 
     @Test
-    void newSectionHasTheFirstPaletteColor() {
-        assertEquals(0, service.createSection("Work").color());
+    void uc2_newSectionIsRed() {
+        assertEquals(NoteColor.RED, service.createSection("Work").color());
     }
 
-    @Test
-    void uc7_recoloredSectionHasTheNewColorAndKeepsEverythingElse() {
+    @ParameterizedTest
+    @EnumSource
+    void uc7_recoloredSectionHasTheNewColorAndKeepsEverythingElse(NoteColor color) {
         Section work = service.createSection("Work");
         Section home = service.createSection("Home");
         Section archive = service.createSection("Archive");
 
-        service.changeSectionColor(home.id(), 3);
+        service.changeSectionColor(home.id(), color);
 
-        Section expected = new Section(home.id(), "Home", 3, home.createdAt());
+        Section expected = new Section(home.id(), "Home", color, home.createdAt());
         assertEquals(List.of(work, expected, archive), service.sections());
     }
 
     @Test
-    void uc7_colorCanBeChangedBackToTheFirstOne() {
+    void uc7_colorCanBeChangedBackToRed() {
         Section section = service.createSection("Work");
-        service.changeSectionColor(section.id(), 3);
+        service.changeSectionColor(section.id(), NoteColor.LIME);
 
-        service.changeSectionColor(section.id(), 0);
+        service.changeSectionColor(section.id(), NoteColor.RED);
 
         assertEquals(List.of(section), service.sections());
     }
 
     @Test
-    void uc7_lastPaletteColorIsAccepted() {
+    void uc7_missingColorIsABugInCodeAndChangesNothing() {
         Section section = service.createSection("Work");
 
-        service.changeSectionColor(section.id(), PALETTE_SIZE - 1);
+        var error = assertThrows(
+                IllegalArgumentException.class, () -> service.changeSectionColor(section.id(), null));
 
-        assertEquals(PALETTE_SIZE - 1, service.sections().get(0).color());
-    }
-
-    @Test
-    void uc7_colorOutsideThePaletteIsRefusedWithReasonAndChangesNothing() {
-        Section section = service.createSection("Work");
-
-        var refusal = assertThrows(OperationRefusedException.class,
-                () -> service.changeSectionColor(section.id(), PALETTE_SIZE));
-
-        assertEquals("The palette has only 10 colors", refusal.getMessage());
-        assertEquals(List.of(section), service.sections());
-    }
-
-    @Test
-    void uc7_negativeColorIsRefusedWithReasonAndChangesNothing() {
-        Section section = service.createSection("Work");
-
-        var refusal = assertThrows(
-                OperationRefusedException.class, () -> service.changeSectionColor(section.id(), -1));
-
-        assertEquals("Section color must not be negative", refusal.getMessage());
+        assertEquals("Section color is required", error.getMessage());
         assertEquals(List.of(section), service.sections());
     }
 
@@ -299,7 +281,7 @@ class NoteServiceTest {
     void uc7_recoloringAnUnknownIdIsRefusedWithReasonAndChangesNothing(String id) {
         Section section = service.createSection("Work");
 
-        var refusal = assertThrows(OperationRefusedException.class, () -> service.changeSectionColor(id, 3));
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.changeSectionColor(id, NoteColor.LIME));
 
         assertEquals("There is no section with id " + id, refusal.getMessage());
         assertEquals(List.of(section), service.sections());

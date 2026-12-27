@@ -2,6 +2,7 @@ package io.github.artsemu.myonenote.core.service;
 
 import io.github.artsemu.myonenote.core.model.InvalidSectionException;
 import io.github.artsemu.myonenote.core.model.Limits;
+import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.core.model.Section;
 
 import java.time.Clock;
@@ -21,7 +22,7 @@ import java.util.function.Supplier;
  */
 public class NoteService {
 
-    private static final int FIRST_PALETTE_COLOR = 0;
+    private static final NoteColor NEW_SECTION_COLOR = NoteColor.RED;
 
     private final Clock clock;
     private final Limits limits;
@@ -44,7 +45,7 @@ public class NoteService {
                     "There can be at most " + limits.maxSections() + " sections");
         }
         Section section = refuseIfInvalid(() -> new Section(
-                UUID.randomUUID().toString(), name, FIRST_PALETTE_COLOR, nextCreationDate()));
+                UUID.randomUUID().toString(), name, NEW_SECTION_COLOR, nextCreationDate()));
         checkNameLength(section);
         sections.add(section);
         return section;
@@ -66,17 +67,11 @@ public class NoteService {
     /**
      * Changes the color of a section.
      *
-     * @param color index in the palette, starting from 0
-     * @throws OperationRefusedException if the color is outside the palette or the id is unknown
+     * @throws OperationRefusedException if the id is unknown
      */
-    public void changeSectionColor(String id, int color) {
+    public void changeSectionColor(String id, NoteColor color) {
         int index = indexOf(id);
-        Section recolored = refuseIfInvalid(() -> sections.get(index).withColor(color));
-        if (color >= limits.paletteSize()) {
-            throw new OperationRefusedException(
-                    "The palette has only " + limits.paletteSize() + " colors");
-        }
-        sections.set(index, recolored);
+        sections.set(index, sections.get(index).withColor(color));
     }
 
     /**

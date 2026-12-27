@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.artsemu.myonenote.core.model.Limits;
+import io.github.artsemu.myonenote.core.model.NoteColor;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,14 +36,36 @@ class AppConfigTest {
     private final Map<String, String> values = new LinkedHashMap<>(Map.of(
             "section.max-count", "5",
             "section.name.max-length", "7",
-            "palette", "#FFFFFF, #abcdef"));
+            "color.RED", "#FFFFFF",
+            "color.ORANGE", "#abcdef",
+            "color.YELLOW", "#000003",
+            "color.LIME", "#000004",
+            "color.GREEN", "#000005",
+            "color.TEAL", "#000006",
+            "color.SKY", "#000007",
+            "color.BLUE", "#000008"));
+
+    AppConfigTest() {
+        values.put("color.PURPLE", "#000009");
+        values.put("color.PINK", "#00000A");
+    }
 
     @Test
-    void validFileGivesLimitsAndPalette() throws IOException {
+    void validFileGivesLimitsAndAShadeForEveryColor() throws IOException {
         AppConfig config = AppConfig.read(writeConfig());
 
-        assertEquals(new Limits(5, 7, 2), config.limits());
-        assertEquals(List.of("#FFFFFF", "#abcdef"), config.palette());
+        assertEquals(new Limits(5, 7), config.limits());
+        assertEquals(Map.of(
+                NoteColor.RED, "#FFFFFF",
+                NoteColor.ORANGE, "#abcdef",
+                NoteColor.YELLOW, "#000003",
+                NoteColor.LIME, "#000004",
+                NoteColor.GREEN, "#000005",
+                NoteColor.TEAL, "#000006",
+                NoteColor.SKY, "#000007",
+                NoteColor.BLUE, "#000008",
+                NoteColor.PURPLE, "#000009",
+                NoteColor.PINK, "#00000A"), config.shades());
     }
 
     @Test
@@ -56,7 +79,7 @@ class AppConfigTest {
 
     @Test
     void unreadableFileIsAnErrorThatNamesTheFile() throws IOException {
-        Path file = Files.writeString(folder.resolve("app.properties"), "palette=\\uZZZZ");
+        Path file = Files.writeString(folder.resolve("app.properties"), "color.RED=\\uZZZZ");
 
         var error = assertThrows(InvalidConfigException.class, () -> AppConfig.read(file));
 
@@ -64,7 +87,9 @@ class AppConfigTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"section.max-count", "section.name.max-length", "palette"})
+    @ValueSource(strings = {"section.max-count", "section.name.max-length",
+            "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
+            "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
     void missingValueIsAnErrorThatNamesTheFileAndTheKey(String key) throws IOException {
         values.remove(key);
 
@@ -72,7 +97,9 @@ class AppConfigTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"section.max-count", "section.name.max-length", "palette"})
+    @ValueSource(strings = {"section.max-count", "section.name.max-length",
+            "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
+            "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
     void emptyValueIsAnErrorThatNamesTheFileAndTheKey(String key) throws IOException {
         values.put(key, "  ");
 
@@ -89,13 +116,13 @@ class AppConfigTest {
             section.name.max-length | 0
             section.name.max-length | -1
             section.name.max-length | twenty
-            palette                 | red
-            palette                 | FFFFFF
-            palette                 | '#FFF'
-            palette                 | '#FFFFFG'
-            palette                 | '#FFFFFF, #12345'
-            palette                 | '#FFFFFF,'
-            palette                 | '#FFFFFF #000000'
+            color.RED               | red
+            color.RED               | FFFFFF
+            color.RED               | '#FFF'
+            color.RED               | '#FFFFFG'
+            color.PINK              | '#12345'
+            color.PINK              | '#FFFFFF,'
+            color.RED               | '#FFFFFF #000000'
             """)
     void invalidValueIsAnErrorThatNamesTheFileAndTheKey(String key, String value) throws IOException {
         values.put(key, value);
@@ -107,9 +134,8 @@ class AppConfigTest {
     void realConfigIsValid() {
         AppConfig config = AppConfig.read(REAL_CONFIG);
 
-        assertEquals(new Limits(3, 20, 10), config.limits());
-        assertEquals(10, config.palette().size());
-        List<String> upperCase = config.palette().stream().map(String::toUpperCase).toList();
+        assertEquals(new Limits(3, 20), config.limits());
+        List<String> upperCase = config.shades().values().stream().map(String::toUpperCase).toList();
         assertEquals(10, new HashSet<>(upperCase).size(), "colors must be different: " + upperCase);
     }
 
@@ -117,7 +143,7 @@ class AppConfigTest {
     void textIsReadableOnEveryColorOfTheRealConfig() {
         AppConfig config = AppConfig.read(REAL_CONFIG);
 
-        List<String> unreadable = config.palette().stream()
+        List<String> unreadable = config.shades().values().stream()
                 .filter(color -> contrast(TEXT_COLOR, color) < MIN_CONTRAST)
                 .toList();
 

@@ -16,11 +16,11 @@ class SectionTest {
 
     @Test
     void validSectionKeepsItsValuesAndTrimsTheName() {
-        Section section = new Section("id-1", " \t My work \n", 0, DATE);
+        Section section = new Section("id-1", " \t My work \n", NoteColor.TEAL, DATE);
 
         assertEquals("id-1", section.id());
         assertEquals("My work", section.name());
-        assertEquals(0, section.color());
+        assertEquals(NoteColor.TEAL, section.color());
         assertEquals(DATE, section.createdAt());
     }
 
@@ -28,24 +28,24 @@ class SectionTest {
     @NullSource
     @ValueSource(strings = {"", " "})
     void idIsRequired(String id) {
-        assertBug("Section id is required", () -> new Section(id, "Work", 0, DATE));
+        assertBug("Section id is required", () -> new Section(id, "Work", NoteColor.TEAL, DATE));
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", " ", " \t\n "})
     void nameMustNotBeEmpty(String name) {
-        assertRefused("Section name must not be empty", () -> new Section("id-1", name, 0, DATE));
+        assertRefused("Section name must not be empty", () -> new Section("id-1", name, NoteColor.TEAL, DATE));
     }
 
     @Test
-    void colorMustNotBeNegative() {
-        assertRefused("Section color must not be negative", () -> new Section("id-1", "Work", -1, DATE));
+    void colorIsRequired() {
+        assertBug("Section color is required", () -> new Section("id-1", "Work", null, DATE));
     }
 
     @Test
     void creationDateIsRequired() {
-        assertBug("Section creation date is required", () -> new Section("id-1", "Work", 0, null));
+        assertBug("Section creation date is required", () -> new Section("id-1", "Work", NoteColor.TEAL, null));
     }
 
     private static void assertRefused(String reason, Runnable creation) {

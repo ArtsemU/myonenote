@@ -5,15 +5,13 @@ package io.github.artsemu.myonenote.core.model;
  *
  * @param maxSections how many sections can exist
  * @param maxNameLength how many characters a section name can have
- * @param paletteSize how many colors the palette has
  */
-public record Limits(int maxSections, int maxNameLength, int paletteSize) {
+public record Limits(int maxSections, int maxNameLength) {
 
     /** @throws IllegalArgumentException if a limit is not positive, the message says which one */
     public Limits {
         requirePositive(maxSections, "Maximum number of sections");
         requirePositive(maxNameLength, "Maximum name length");
-        requirePositive(paletteSize, "Palette size");
     }
 
     private static void requirePositive(int value, String limit) {

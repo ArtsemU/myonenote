@@ -4,15 +4,13 @@ import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Properties;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /** A properties file where every requested value is required and checked. No default values. */
 class PropertiesFile {
 
-    private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
+    private static final Pattern SHADE = Pattern.compile("#[0-9A-Fa-f]{6}");
 
     private final Path file;
     private final Properties properties;
@@ -48,16 +46,13 @@ class PropertiesFile {
         throw invalid(key, value, "a whole number, 1 or more");
     }
 
-    /** Reads a comma-separated list of #RRGGBB colors. */
-    List<String> colors(String key) {
+    /** Reads one color as #RRGGBB. */
+    String shade(String key) {
         String value = required(key);
-        List<String> colors = Stream.of(value.split(",", -1)).map(String::strip).toList();
-        for (String color : colors) {
-            if (!COLOR.matcher(color).matches()) {
-                throw invalid(key, color, "colors as #RRGGBB, separated by commas");
-            }
+        if (!SHADE.matcher(value).matches()) {
+            throw invalid(key, value, "a color as #RRGGBB");
         }
-        return colors;
+        return value;
     }
 
     private String required(String key) {

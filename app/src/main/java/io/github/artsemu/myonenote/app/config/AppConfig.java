@@ -1,30 +1,35 @@
 package io.github.artsemu.myonenote.app.config;
 
 import io.github.artsemu.myonenote.core.model.Limits;
+import io.github.artsemu.myonenote.core.model.NoteColor;
 
 import java.nio.file.Path;
-import java.util.List;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * Settings of the application as ready values.
  *
  * @param limits limits for {@code core}
- * @param palette colors as #RRGGBB, a color index in {@code core} is a position in this list
+ * @param shades a shade as #RRGGBB for every color name
  */
-public record AppConfig(Limits limits, List<String> palette) {
+public record AppConfig(Limits limits, Map<NoteColor, String> shades) {
 
     public AppConfig {
-        palette = List.copyOf(palette);
+        shades = Collections.unmodifiableMap(new EnumMap<>(shades));
     }
 
     /** @throws InvalidConfigException if the file or a value is missing or invalid */
     public static AppConfig read(Path file) {
         PropertiesFile properties = PropertiesFile.read(file);
-        List<String> palette = properties.colors("palette");
         Limits limits = new Limits(
                 properties.positiveInt("section.max-count"),
-                properties.positiveInt("section.name.max-length"),
-                palette.size());
-        return new AppConfig(limits, palette);
+                properties.positiveInt("section.name.max-length"));
+        Map<NoteColor, String> shades = new EnumMap<>(NoteColor.class);
+        for (NoteColor color : NoteColor.values()) {
+            shades.put(color, properties.shade("color." + color.name()));
+        }
+        return new AppConfig(limits, shades);
     }
 }
