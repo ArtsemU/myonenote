@@ -11,17 +11,14 @@ import io.github.artsemu.myonenote.core.service.OperationRefusedException;
 import java.util.List;
 import java.util.function.Consumer;
 
-import javafx.geometry.Side;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /** The left area: the list of sections, their actions and creation of a new one. */
@@ -182,7 +179,7 @@ class SectionsArea extends VBox {
         return section == null ? null : section.id();
     }
 
-    private SectionMenu createMenu(Section section) {
+    private SectionMenu createSectionMenu(Section section) {
         cancelRename();
         return new SectionMenu(section.color(), appearance,
                 () -> startRename(section),
@@ -214,31 +211,35 @@ class SectionsArea extends VBox {
         setShown(label, !reason.isEmpty());
     }
 
-    /** Shows the name of a section on its color and the "..." button. While renaming, a field instead. */
-    private class SectionCell extends ListCell<Section> {
+    /** While renaming, shows a field instead of the row. */
+    private class SectionCell extends ItemCell<Section> {
 
-        private final Label name = new Label();
-        private final Button menuButton = new Button("...");
-        private final HBox row = new HBox(name, menuButton);
         private final TextField field = new TextField();
 
         SectionCell() {
-            // The cell is as wide as the list, so there is no horizontal scrolling.
-            setPrefWidth(0);
-
-            name.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(name, Priority.ALWAYS);
-            menuButton.setMinWidth(Region.USE_PREF_SIZE);
-            menuButton.setOnAction(event -> createMenu(getItem()).show(menuButton, Side.BOTTOM, 0, 0));
-            row.getStyleClass().add("section-row");
-
+            super("section", appearance);
             field.setId("section-rename-field");
             field.addEventFilter(KeyEvent.KEY_PRESSED, this::onFieldKey);
-            setOnContextMenuRequested(event -> {
-                if (!isEmpty() && !isEditing()) {
-                    createMenu(getItem()).show(this, event.getScreenX(), event.getScreenY());
-                }
-            });
+        }
+
+        @Override
+        String idOf(Section section) {
+            return section.id();
+        }
+
+        @Override
+        String nameOf(Section section) {
+            return section.name();
+        }
+
+        @Override
+        NoteColor colorOf(Section section) {
+            return section.color();
+        }
+
+        @Override
+        ItemMenu createMenu(Section section) {
+            return createSectionMenu(section);
         }
 
         private void onFieldKey(KeyEvent event) {
@@ -267,23 +268,7 @@ class SectionsArea extends VBox {
         public void cancelEdit() {
             super.cancelEdit();
             showError(renameError, "");
-            setGraphic(row);
-        }
-
-        @Override
-        protected void updateItem(Section section, boolean empty) {
-            super.updateItem(section, empty);
-            if (empty || section == null) {
-                setGraphic(null);
-                setStyle(null);
-                return;
-            }
-            name.setText(section.name());
-            menuButton.setId("section-menu-button-" + section.id());
-            setStyle(appearance.backgroundStyle(section.color()));
-            if (!isEditing()) {
-                setGraphic(row);
-            }
+            showRow();
         }
     }
 }

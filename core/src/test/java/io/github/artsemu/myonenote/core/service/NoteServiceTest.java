@@ -544,6 +544,145 @@ class NoteServiceTest {
         assertEquals(2, service.pages(section.id()).size());
     }
 
+    @Test
+    void uc7_newPageIsShownInTheSectionColorAndFollowsIt() {
+        Section section = sectionWithPages("Work", 1);
+        String id = service.pages(section.id()).get(0).id();
+        assertEquals(NoteColor.RED, service.shownPageColor(id));
+
+        service.changeSectionColor(section.id(), NoteColor.SKY);
+
+        assertEquals(NoteColor.SKY, service.shownPageColor(id));
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void uc7_ownPageColorIsShownAndEverythingElseIsKept(NoteColor color) {
+        Section section = sectionWithPages("Work", 3);
+        List<Page> before = service.pages(section.id());
+        Page page = before.get(1);
+
+        service.changePageColor(page.id(), color);
+
+        assertEquals(color, service.shownPageColor(page.id()));
+        assertEquals(NoteColor.RED, service.shownPageColor(before.get(0).id()));
+        Page expected = new Page(page.id(), page.text(), color);
+        assertEquals(List.of(before.get(0), expected, before.get(2)), service.pages(section.id()));
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc7_sectionColorChangeDoesNotAffectAPageWithItsOwnColor() {
+        Section section = sectionWithPages("Work", 1);
+        String id = service.pages(section.id()).get(0).id();
+        service.changePageColor(id, NoteColor.LIME);
+
+        service.changeSectionColor(section.id(), NoteColor.SKY);
+
+        assertEquals(NoteColor.LIME, service.shownPageColor(id));
+    }
+
+    @Test
+    void uc7_ownColorEqualToTheSectionColorIsStillOwn() {
+        Section section = sectionWithPages("Work", 1);
+        String id = service.pages(section.id()).get(0).id();
+        service.changePageColor(id, NoteColor.RED);
+
+        service.changeSectionColor(section.id(), NoteColor.SKY);
+
+        assertEquals(NoteColor.RED, service.shownPageColor(id));
+    }
+
+    @Test
+    void uc7_resetPageIsShownInTheSectionColorAgain() {
+        Section section = sectionWithPages("Work", 2);
+        List<Page> before = service.pages(section.id());
+        String id = before.get(0).id();
+        service.changePageColor(id, NoteColor.LIME);
+        service.changeSectionColor(section.id(), NoteColor.SKY);
+
+        service.resetPageColor(id);
+
+        assertEquals(NoteColor.SKY, service.shownPageColor(id));
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @Test
+    void uc7_textChangeKeepsThePageColor() {
+        Section section = sectionWithPages("Work", 1);
+        String id = service.pages(section.id()).get(0).id();
+        service.changePageColor(id, NoteColor.LIME);
+
+        service.changePageText(id, "new");
+
+        assertEquals(List.of(new Page(id, "new", NoteColor.LIME)), service.pages(section.id()));
+    }
+
+    @Test
+    void uc7_missingPageColorIsABugInCodeAndChangesNothing() {
+        Section section = sectionWithPages("Work", 1);
+        List<Page> before = service.pages(section.id());
+
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> service.changePageColor(before.get(0).id(), null));
+
+        assertEquals("Page color is required", error.getMessage());
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown"})
+    void uc7_uc8_unknownPageIsRefusedWithReasonAndChangesNothing(String id) {
+        Section section = sectionWithPages("Work", 2);
+        List<Page> before = service.pages(section.id());
+        String reason = "There is no page with id " + id;
+
+        assertRefused(reason, () -> service.changePageColor(id, NoteColor.LIME));
+        assertRefused(reason, () -> service.resetPageColor(id));
+        assertRefused(reason, () -> service.shownPageColor(id));
+        assertRefused(reason, () -> service.deletePage(id));
+
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @Test
+    void uc8_deletedPageDisappearsAndTheOthersAreKept() {
+        Section work = sectionWithPages("Work", 3);
+        Section home = sectionWithPages("Home", 1);
+        List<Page> before = service.pages(work.id());
+        List<Page> homeBefore = service.pages(home.id());
+        String deleted = before.get(1).id();
+
+        service.deletePage(deleted);
+
+        assertEquals(List.of(before.get(0), before.get(2)), service.pages(work.id()));
+        assertEquals(homeBefore, service.pages(home.id()));
+        assertRefused("There is no page with id " + deleted, () -> service.page(deleted));
+    }
+
+    @Test
+    void uc8_deletingTheLastRemainingPageLeavesAnEmptySection() {
+        Section section = sectionWithPages("Work", 1);
+
+        service.deletePage(service.pages(section.id()).get(0).id());
+
+        assertEquals(List.of(), service.pages(section.id()));
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc8_pageCanBeCreatedAgainAfterADeleteAtTheLimit() {
+        Section section = sectionWithPages("Work", MAX_PAGES);
+        List<Page> before = service.pages(section.id());
+        service.deletePage(before.get(0).id());
+
+        assertTrue(service.canCreatePage(section.id()));
+        Page created = service.createPage(section.id());
+
+        assertEquals(List.of(before.get(1), before.get(2), created), service.pages(section.id()));
+    }
+
     private Section sectionWithPages(String name, int count) {
         Section section = service.createSection(name);
         for (int i = 1; i <= count; i++) {

@@ -3,6 +3,7 @@ package io.github.artsemu.myonenote.desktop.ui;
 import static io.github.artsemu.myonenote.desktop.ui.UiParts.setShown;
 import static io.github.artsemu.myonenote.desktop.ui.UiParts.wrappedLabel;
 
+import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.core.model.Page;
 import io.github.artsemu.myonenote.core.model.Section;
 import io.github.artsemu.myonenote.core.service.NoteService;
@@ -11,7 +12,6 @@ import java.util.List;
 
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -84,6 +84,45 @@ class PagesArea extends VBox {
         editor.focusText();
     }
 
+    private PageMenu createPageMenu(Page page) {
+        return new PageMenu(page.color(), section.color(), appearance,
+                color -> {
+                    service.changePageColor(page.id(), color);
+                    refreshAndReturnToText(selectedId());
+                },
+                () -> {
+                    service.resetPageColor(page.id());
+                    refreshAndReturnToText(selectedId());
+                },
+                () -> delete(page));
+    }
+
+    /** If the open page is deleted, its neighbor opens. Otherwise the open page is not touched. */
+    private void delete(Page page) {
+        DeleteDialog dialog = new DeleteDialog(getScene().getWindow(), "page", service.listTitle(page),
+                "The page and its text will be deleted.", appearance);
+        if (dialog.isConfirmed()) {
+            int index = list.getItems().indexOf(page);
+            String selected = selectedId();
+            service.deletePage(page.id());
+            refreshAndReturnToText(page.id().equals(selected) ? neighborId(index) : selected);
+        }
+    }
+
+    /** Returns the page that took the place of the deleted one, or the last one, or null if none are left. */
+    private String neighborId(int deletedIndex) {
+        List<Page> left = pages();
+        return left.isEmpty() ? null : left.get(Math.min(deletedIndex, left.size() - 1)).id();
+    }
+
+    /** The "..." button takes the focus, so after an action the cursor goes back to the text. */
+    private void refreshAndReturnToText(String idToSelect) {
+        refresh(idToSelect);
+        if (selectedId() != null) {
+            editor.focusText();
+        }
+    }
+
     /** The list on the screen is always what the service has now. */
     private void refresh(String idToSelect) {
         redrawing = true;
@@ -94,7 +133,7 @@ class PagesArea extends VBox {
                 list.getSelectionModel().select(page);
             }
         }
-        // Cells of unchanged pages also need the new section color.
+        // Rows of unchanged pages also need the new section color.
         list.refresh();
         redrawing = false;
 
@@ -130,24 +169,30 @@ class PagesArea extends VBox {
         return page == null ? null : page.id();
     }
 
-    /** Shows the title of a page on the color of its section. */
-    private class PageCell extends ListCell<Page> {
+    private class PageCell extends ItemCell<Page> {
 
         PageCell() {
-            // The cell is as wide as the list, so there is no horizontal scrolling.
-            setPrefWidth(0);
+            super("page", appearance);
         }
 
         @Override
-        protected void updateItem(Page page, boolean empty) {
-            super.updateItem(page, empty);
-            if (empty || page == null) {
-                setText(null);
-                setStyle(null);
-            } else {
-                setText(service.listTitle(page));
-                setStyle(appearance.backgroundStyle(section.color()));
-            }
+        String idOf(Page page) {
+            return page.id();
+        }
+
+        @Override
+        String nameOf(Page page) {
+            return service.listTitle(page);
+        }
+
+        @Override
+        NoteColor colorOf(Page page) {
+            return service.shownPageColor(page.id());
+        }
+
+        @Override
+        ItemMenu createMenu(Page page) {
+            return createPageMenu(page);
         }
     }
 }

@@ -138,14 +138,8 @@ public class NoteService {
 
     /** @throws OperationRefusedException if there is no page with this id */
     public Page page(String id) {
-        for (List<Page> sectionPages : pages.values()) {
-            for (Page page : sectionPages) {
-                if (page.id().equals(id)) {
-                    return page;
-                }
-            }
-        }
-        throw new OperationRefusedException("There is no page with id " + id);
+        List<Page> sectionPages = pages.get(sectionIdOf(id));
+        return sectionPages.get(indexOfPage(sectionPages, id));
     }
 
     /**
@@ -154,11 +148,49 @@ public class NoteService {
      * @throws OperationRefusedException if there is no page with this id
      */
     public void changePageText(String id, String text) {
+        replacePage(id, page(id).withText(text));
+    }
+
+    /**
+     * Gives a page its own color.
+     *
+     * @throws OperationRefusedException if there is no page with this id
+     */
+    public void changePageColor(String id, NoteColor color) {
         Page page = page(id);
-        Page changed = page.withText(text);
-        for (List<Page> sectionPages : pages.values()) {
-            sectionPages.replaceAll(current -> current.equals(page) ? changed : current);
+        if (color == null) {
+            throw new IllegalArgumentException("Page color is required");
         }
+        replacePage(id, page.withColor(color));
+    }
+
+    /**
+     * Removes the own color of a page, so it is shown in the section color again.
+     *
+     * @throws OperationRefusedException if there is no page with this id
+     */
+    public void resetPageColor(String id) {
+        replacePage(id, page(id).withColor(null));
+    }
+
+    /**
+     * Returns the color to show: the own color of the page, or the section color if there is none.
+     *
+     * @throws OperationRefusedException if there is no page with this id
+     */
+    public NoteColor shownPageColor(String id) {
+        NoteColor own = page(id).color();
+        return own != null ? own : sections.get(indexOf(sectionIdOf(id))).color();
+    }
+
+    /**
+     * Deletes a page. The order of the remaining pages does not change.
+     *
+     * @throws OperationRefusedException if there is no page with this id
+     */
+    public void deletePage(String id) {
+        List<Page> sectionPages = pages.get(sectionIdOf(id));
+        sectionPages.remove(indexOfPage(sectionPages, id));
     }
 
     /** Returns the title for the list: a title above the limit is cut to the limit and gets an ellipsis. */
@@ -168,6 +200,30 @@ public class NoteService {
             return title;
         }
         return title.substring(0, title.offsetByCodePoints(0, limits.maxTitleLength())) + CUT_MARK;
+    }
+
+    private void replacePage(String id, Page changed) {
+        List<Page> sectionPages = pages.get(sectionIdOf(id));
+        sectionPages.set(indexOfPage(sectionPages, id), changed);
+    }
+
+    private String sectionIdOf(String pageId) {
+        for (Map.Entry<String, List<Page>> entry : pages.entrySet()) {
+            if (indexOfPage(entry.getValue(), pageId) >= 0) {
+                return entry.getKey();
+            }
+        }
+        throw new OperationRefusedException("There is no page with id " + pageId);
+    }
+
+    /** Returns -1 if the page is not in the list. */
+    private static int indexOfPage(List<Page> sectionPages, String id) {
+        for (int i = 0; i < sectionPages.size(); i++) {
+            if (sectionPages.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private List<Page> pagesOf(String sectionId) {

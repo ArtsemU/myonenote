@@ -10,12 +10,12 @@
     -fx-spacing: 8px;
 }
 
-.section-row {
+.item-row {
     -fx-alignment: center-left;
     -fx-spacing: 4px;
 }
 
-.section-row > .button {
+.item-row > .button {
     -fx-padding: 0 6px 0 6px;
 }
 
@@ -29,9 +29,9 @@
 #main-window .button,
 #main-window .text-input,
 #main-window .list-cell:filled,
-#delete-section-dialog .label,
-#delete-section-dialog .button,
-.section-menu-item .label {
+.delete-dialog .label,
+.delete-dialog .button,
+.note-menu-item .label {
     -fx-text-fill: -note-text-color;
 }
 
