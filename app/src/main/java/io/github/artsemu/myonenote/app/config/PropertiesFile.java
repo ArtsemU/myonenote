@@ -47,6 +47,16 @@ class PropertiesFile {
         throw invalid(key, value, "a whole number, 1 or more");
     }
 
+    /** Reads a positive number that must not be smaller than the value of another key. */
+    int intNotBelow(String key, String minimumKey) {
+        int minimum = positiveInt(minimumKey);
+        int number = positiveInt(key);
+        if (number < minimum) {
+            throw invalid(key, String.valueOf(number), "at least " + minimum + ", the value of '" + minimumKey + "'");
+        }
+        return number;
+    }
+
     /** Reads one color as #RRGGBB. */
     String shade(String key) {
         String value = required(key);

@@ -53,6 +53,8 @@ class AppConfigTest {
         values.put("autosave.interval-minutes", "13");
         values.put("window.width", "1001");
         values.put("window.height", "702");
+        values.put("window.min-width", "805");
+        values.put("window.min-height", "606");
         values.put("window.sections.width", "203");
         values.put("window.pages.width", "304");
         values.put("text.color", "#00000B");
@@ -65,7 +67,7 @@ class AppConfigTest {
         AppConfig config = AppConfig.read(writeConfig());
 
         assertEquals(new Limits(5, 7, 9, 11), config.limits());
-        assertEquals(new Appearance(1001, 702, 203, 304, "#00000B", Map.of(
+        assertEquals(new Appearance(1001, 702, 805, 606, 203, 304, "#00000B", Map.of(
                 NoteColor.RED, "#FFFFFF",
                 NoteColor.ORANGE, "#abcdef",
                 NoteColor.YELLOW, "#000003",
@@ -101,7 +103,8 @@ class AppConfigTest {
     @ParameterizedTest
     @ValueSource(strings = {"section.max-count", "section.name.max-length", "page.max-count", "page.title.max-length",
             "data.folder", "autosave.interval-minutes",
-            "window.width", "window.height", "window.sections.width", "window.pages.width", "text.color",
+            "window.width", "window.height", "window.min-width", "window.min-height",
+            "window.sections.width", "window.pages.width", "text.color",
             "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
             "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
     void missingValueIsAnErrorThatNamesTheFileAndTheKey(String key) throws IOException {
@@ -113,7 +116,8 @@ class AppConfigTest {
     @ParameterizedTest
     @ValueSource(strings = {"section.max-count", "section.name.max-length", "page.max-count", "page.title.max-length",
             "data.folder", "autosave.interval-minutes",
-            "window.width", "window.height", "window.sections.width", "window.pages.width", "text.color",
+            "window.width", "window.height", "window.min-width", "window.min-height",
+            "window.sections.width", "window.pages.width", "text.color",
             "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
             "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
     void emptyValueIsAnErrorThatNamesTheFileAndTheKey(String key) throws IOException {
@@ -141,6 +145,8 @@ class AppConfigTest {
             data.folder             | a\u0000b
             window.width            | 0
             window.height           | -1
+            window.min-width        | 0
+            window.min-height       | small
             window.sections.width   | wide
             window.pages.width      | 2.5
             text.color              | black
@@ -159,6 +165,27 @@ class AppConfigTest {
     }
 
     @Test
+    void startingSizeCanBeEqualToTheMinimumSize() throws IOException {
+        values.put("window.width", "805");
+        values.put("window.height", "606");
+
+        Appearance appearance = AppConfig.read(writeConfig()).appearance();
+
+        assertEquals(805, appearance.windowWidth());
+        assertEquals(606, appearance.windowHeight());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"window.width, 804, window.min-width", "window.height, 605, window.min-height"})
+    void startingSizeBelowTheMinimumIsAnErrorThatNamesTheFileAndBothKeys(String key, String value, String minimumKey)
+            throws IOException {
+        values.put(key, value);
+
+        assertErrorNamesFileAndKey(key);
+        assertErrorNamesFileAndKey(minimumKey);
+    }
+
+    @Test
     void realConfigIsValid() {
         AppConfig config = AppConfig.read(REAL_CONFIG);
 
@@ -166,7 +193,7 @@ class AppConfigTest {
         assertEquals(Path.of("data"), config.dataFolder());
         assertEquals(Duration.ofMinutes(1), config.autosaveInterval());
         Appearance appearance = config.appearance();
-        assertEquals(new Appearance(1440, 800, 220, 280, "#222222", appearance.shades()), appearance);
+        assertEquals(new Appearance(1440, 800, 900, 600, 220, 280, "#222222", appearance.shades()), appearance);
         List<String> upperCase = appearance.shades().values().stream().map(String::toUpperCase).toList();
         assertEquals(10, new HashSet<>(upperCase).size(), "colors must be different: " + upperCase);
     }

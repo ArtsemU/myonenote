@@ -16,12 +16,13 @@ import javafx.scene.control.ListView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** The middle area: the pages of the selected section. Opens the selected page in the editor. */
+/** The middle area: the pages of the selected section. Opens the selected page in the editor and in the breadcrumbs. */
 class PagesArea extends VBox {
 
     private final NoteService service;
     private final Appearance appearance;
     private final PageEditor editor;
+    private final Breadcrumbs breadcrumbs;
 
     private final ListView<Page> list = new ListView<>();
     private final Label emptyHint = wrappedLabel("no-pages-hint", "");
@@ -34,10 +35,11 @@ class PagesArea extends VBox {
     /** True while the list is redrawn: selection changes are not made by the user then. */
     private boolean redrawing;
 
-    PagesArea(NoteService service, Appearance appearance, PageEditor editor) {
+    PagesArea(NoteService service, Appearance appearance, PageEditor editor, Breadcrumbs breadcrumbs) {
         this.service = service;
         this.appearance = appearance;
         this.editor = editor;
+        this.breadcrumbs = breadcrumbs;
 
         setId("pages-area");
         getStyleClass().add("area");
@@ -48,7 +50,7 @@ class PagesArea extends VBox {
         list.setCellFactory(view -> new PageCell());
         list.getSelectionModel().selectedItemProperty().addListener((property, oldPage, newPage) -> {
             if (!redrawing) {
-                editor.show(selectedId());
+                showSelected();
             }
         });
         VBox.setVgrow(list, Priority.ALWAYS);
@@ -58,6 +60,7 @@ class PagesArea extends VBox {
         createButton.setOnAction(event -> createPage());
 
         editor.setOnTextChanged(this::refreshTitles);
+        breadcrumbs.setOnSectionClicked(this::openFirstPage);
         getChildren().addAll(list, createButton, limitHint);
         refresh(null);
     }
@@ -74,6 +77,15 @@ class PagesArea extends VBox {
         } else {
             List<Page> pages = pages();
             refresh(pages.isEmpty() ? null : pages.get(0).id());
+        }
+    }
+
+    /** If the first page is already open, nothing changes. */
+    private void openFirstPage() {
+        if (!list.getItems().isEmpty() && list.getSelectionModel().getSelectedIndex() != 0) {
+            list.getSelectionModel().clearAndSelect(0);
+            list.scrollTo(0);
+            editor.focusText();
         }
     }
 
@@ -143,7 +155,7 @@ class PagesArea extends VBox {
         emptyHint.setText(section == null
                 ? "No section selected."
                 : "No pages yet. Create the first one.");
-        editor.show(selectedId());
+        showSelected();
     }
 
     /** Replaces only the changed pages, so the list does not jump while the user is typing. */
@@ -158,6 +170,17 @@ class PagesArea extends VBox {
         }
         list.getSelectionModel().select(selected);
         redrawing = false;
+        refreshBreadcrumbs();
+    }
+
+    private void showSelected() {
+        editor.show(selectedId());
+        refreshBreadcrumbs();
+    }
+
+    private void refreshBreadcrumbs() {
+        Page page = list.getSelectionModel().getSelectedItem();
+        breadcrumbs.show(section == null ? null : section.name(), page == null ? null : service.listTitle(page));
     }
 
     private List<Page> pages() {

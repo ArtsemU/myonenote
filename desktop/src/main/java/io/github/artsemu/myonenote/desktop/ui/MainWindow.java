@@ -8,9 +8,10 @@ import javafx.scene.Scene;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
-/** The window of a fixed size with three areas: sections, pages and text. */
+/** The window with three areas: sections, pages and text. Only the text area changes its width with the window. */
 class MainWindow {
 
     private final Appearance appearance;
@@ -21,15 +22,20 @@ class MainWindow {
         this.appearance = appearance;
 
         PageEditor editor = new PageEditor(service);
-        HBox.setHgrow(editor, Priority.ALWAYS);
-        PagesArea pages = new PagesArea(service, appearance, editor);
+        Breadcrumbs breadcrumbs = new Breadcrumbs();
+        VBox.setVgrow(editor, Priority.ALWAYS);
+        VBox text = new VBox(breadcrumbs, editor);
+        // The width depends only on the window, not on the length of the names.
+        text.setPrefWidth(0);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        PagesArea pages = new PagesArea(service, appearance, editor, breadcrumbs);
         fixWidth(pages, appearance.pagesWidth());
         SectionsArea sections = new SectionsArea(service, appearance, pages::show);
         saveArea = new SaveArea(service, appearance, autosaveInterval);
         sections.getChildren().add(saveArea);
         fixWidth(sections, appearance.sectionsWidth());
 
-        root = new HBox(sections, pages, editor);
+        root = new HBox(sections, pages, text);
         root.setId("main-window");
         root.setStyle(appearance.textColorStyle());
     }
@@ -41,7 +47,8 @@ class MainWindow {
         stage.setScene(scene);
         stage.setWidth(appearance.windowWidth());
         stage.setHeight(appearance.windowHeight());
-        stage.setResizable(false);
+        stage.setMinWidth(appearance.minWindowWidth());
+        stage.setMinHeight(appearance.minWindowHeight());
         stage.setOnCloseRequest(event -> {
             if (!saveArea.saveBeforeClosing()) {
                 event.consume();

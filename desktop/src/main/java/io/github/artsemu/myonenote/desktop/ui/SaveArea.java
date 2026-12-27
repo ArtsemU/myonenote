@@ -1,5 +1,6 @@
 package io.github.artsemu.myonenote.desktop.ui;
 
+import static io.github.artsemu.myonenote.desktop.ui.UiParts.setOnActionKeepingFocus;
 import static io.github.artsemu.myonenote.desktop.ui.UiParts.wrappedLabel;
 
 import io.github.artsemu.myonenote.core.repository.StorageException;
@@ -12,12 +13,10 @@ import java.time.format.DateTimeFormatter;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.VBox;
 
 /**
@@ -33,9 +32,6 @@ class SaveArea extends VBox {
     private final Label status = wrappedLabel("save-status", "");
     private final Timeline autosave;
 
-    /** What had the focus before a click on the button, or null. */
-    private Node focusBeforeClick;
-
     SaveArea(NoteService service, Appearance appearance, Duration autosaveInterval) {
         this.service = service;
         this.appearance = appearance;
@@ -45,12 +41,7 @@ class SaveArea extends VBox {
         Button button = new Button("Save");
         button.setId("save-button");
         button.setMaxWidth(Double.MAX_VALUE);
-        button.addEventFilter(MouseEvent.MOUSE_PRESSED,
-                event -> focusBeforeClick = getScene().getFocusOwner());
-        button.setOnAction(event -> {
-            save();
-            returnFocus();
-        });
+        setOnActionKeepingFocus(button, this::save);
 
         autosave = new Timeline(new KeyFrame(
                 javafx.util.Duration.millis(autosaveInterval.toMillis()), event -> saveChanges()));
@@ -98,14 +89,6 @@ class SaveArea extends VBox {
             // A long path may not fit into the status line.
             status.setTooltip(new Tooltip(status.getText()));
             return false;
-        }
-    }
-
-    /** After a click the user goes on typing where the cursor was. */
-    private void returnFocus() {
-        if (focusBeforeClick != null) {
-            focusBeforeClick.requestFocus();
-            focusBeforeClick = null;
         }
     }
 }

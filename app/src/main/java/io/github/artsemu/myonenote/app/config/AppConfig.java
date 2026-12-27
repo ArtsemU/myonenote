@@ -32,8 +32,10 @@ public record AppConfig(Limits limits, Appearance appearance, Path dataFolder, D
             shades.put(color, properties.shade("color." + color.name()));
         }
         Appearance appearance = new Appearance(
-                properties.positiveInt("window.width"),
-                properties.positiveInt("window.height"),
+                properties.intNotBelow("window.width", "window.min-width"),
+                properties.intNotBelow("window.height", "window.min-height"),
+                properties.positiveInt("window.min-width"),
+                properties.positiveInt("window.min-height"),
                 properties.positiveInt("window.sections.width"),
                 properties.positiveInt("window.pages.width"),
                 properties.shade("text.color"),

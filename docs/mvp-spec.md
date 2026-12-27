@@ -22,12 +22,13 @@ List of sections → Pages. There is no deeper nesting.
 
 Three areas from left to right: sections, pages of the selected section, text. Breadcrumbs are at the top, above the text.
 
-The window size is fixed, it cannot be resized or maximized. The target screen is Full HD.
+The window can be resized, maximized and minimized like any Windows window. The target screen is Full HD.
 
-- Window: 1440×800 including the frame. Fits at 100% and 125% Windows scaling.
-- Sections: 220, pages: 280, the remaining width is text.
+- Starting size: 1440×800 including the frame. Fits at 100% and 125% Windows scaling.
+- Minimum size: 900×600.
+- Sections: 220, pages: 280 at any window size, the remaining width is text.
 - A long list or text scrolls inside its own area.
-- Window resizing and compact mode: revisit in v5.
+- The window size is not remembered between starts. Compact mode: revisit in v5.
 
 Text is #222222. Its contrast is at least 4.5 on every palette color. The text color is in the config.
 
@@ -77,7 +78,7 @@ In `config/app.properties`:
 - autosave interval: 1 minute
 - a shade for every color name: color.RED=#F5A3A3 and so on
 - data folder: data
-- window size: 1440×800
+- starting window size: 1440×800, minimum window size: 900×600
 
 If the config file or a value is missing or invalid, the application does not start and shows which value is wrong. There are no hidden default values in code. Every color name must have a shade.
 
