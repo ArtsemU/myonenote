@@ -14,17 +14,20 @@ import java.time.Instant;
  */
 public record Section(String id, String name, int color, Instant createdAt) {
 
-    /** @throws IllegalArgumentException if a value breaks a rule, the message says which one */
+    /**
+     * @throws InvalidSectionException if the name is empty or the color is negative
+     * @throws IllegalArgumentException if the id or the creation date is missing, which is a bug in code
+     */
     public Section {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("Section id is required");
         }
         name = name == null ? "" : name.strip();
         if (name.isEmpty()) {
-            throw new IllegalArgumentException("Section name must not be empty");
+            throw new InvalidSectionException("Section name must not be empty");
         }
         if (color < 0) {
-            throw new IllegalArgumentException("Section color must not be negative");
+            throw new InvalidSectionException("Section color must not be negative");
         }
         if (createdAt == null) {
             throw new IllegalArgumentException("Section creation date is required");

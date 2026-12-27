@@ -1,7 +1,7 @@
 package io.github.artsemu.myonenote.core.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 import java.time.Instant;
 
@@ -28,7 +28,7 @@ class SectionTest {
     @NullSource
     @ValueSource(strings = {"", " "})
     void idIsRequired(String id) {
-        assertRefused("Section id is required", () -> new Section(id, "Work", 0, DATE));
+        assertBug("Section id is required", () -> new Section(id, "Work", 0, DATE));
     }
 
     @ParameterizedTest
@@ -45,11 +45,16 @@ class SectionTest {
 
     @Test
     void creationDateIsRequired() {
-        assertRefused("Section creation date is required", () -> new Section("id-1", "Work", 0, null));
+        assertBug("Section creation date is required", () -> new Section("id-1", "Work", 0, null));
     }
 
     private static void assertRefused(String reason, Runnable creation) {
-        var error = assertThrows(IllegalArgumentException.class, creation::run);
+        var error = assertThrowsExactly(InvalidSectionException.class, creation::run);
+        assertEquals(reason, error.getMessage());
+    }
+
+    private static void assertBug(String reason, Runnable creation) {
+        var error = assertThrowsExactly(IllegalArgumentException.class, creation::run);
         assertEquals(reason, error.getMessage());
     }
 }

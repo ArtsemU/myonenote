@@ -14,8 +14,8 @@ List of sections → Pages. There is no deeper nesting.
 - The list shows up to 20 characters of the title, then an ellipsis. The text itself is not truncated.
 - An empty first line is shown as "Untitled".
 - A section name is up to 20 characters. Two sections may have the same name.
-- A new section gets the first palette color.
-- A section and a page have a color from a palette of 10 colors. A page without its own color is shown in the section color.
+- A new section is RED.
+- A section and a page have one of 10 named colors: RED, ORANGE, YELLOW, LIME, GREEN, TEAL, SKY, BLUE, PURPLE, PINK. A page without its own color is shown in the section color.
 - Order is the order of creation. There is no sorting and no drag and drop.
 
 ## Screen
@@ -27,8 +27,9 @@ The window size is fixed, it cannot be resized or maximized. The target screen i
 - Window: 1440×800 including the frame. Fits at 100% and 125% Windows scaling.
 - Sections: 220, pages: 280, the remaining width is text.
 - A long list or text scrolls inside its own area.
-- Text is #222222. Its contrast is at least 4.5 on every palette color. In v3 the text color moves to config.
 - Window resizing and compact mode: revisit in v5.
+
+Text is #222222. Its contrast is at least 4.5 on every palette color. In v3 the text color moves to config.
 
 ## Use cases
 
@@ -59,7 +60,7 @@ The window size is fixed, it cannot be resized or maximized. The target screen i
 
 Everything is inside the project folder:
 
-- `data/<section id>/section.json` - name, color, creation date, ordered list of pages with their colors, schema version.
+- `data/<section id>/section.json` - name, color name, creation date, ordered list of pages with their colors, schema version.
 - `data/<section id>/<page id>.md` - page text.
 - One section is one self-contained folder. There is no global index, sections are ordered by creation date. Creation dates are unique: a new section always gets a later date than all existing ones. They are stored with nanosecond precision, and sections are sorted by date on loading.
 - A folder without section.json is not treated as a section.
@@ -76,15 +77,16 @@ In `config/app.properties`:
 - maximum pages per section: 10
 - title length in the list and section name length: 20
 - autosave delay: 1000 ms
-- palette: 10 colors
+- a shade for every color name: color.RED=#F5A3A3 and so on
 - data folder: data
 - window size: 1440×800
 
-If the config file or a value is missing or invalid, the application does not start and shows which value is wrong. There are no hidden default values in code. The palette size is the number of colors in the palette, it is not configured separately.
+If the config file or a value is missing or invalid, the application does not start and shows which value is wrong. There are no hidden default values in code. Every color name must have a shade.
 
 In code:
 
 - two levels: section and page
+- the list of color names
 - a page exists only inside a section
 - deleting a section deletes its pages
 - order of creation

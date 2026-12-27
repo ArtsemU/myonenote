@@ -137,6 +137,16 @@ class NoteServiceTest {
     }
 
     @Test
+    void bugInCodeIsNotTurnedIntoARefusalAndChangesNothing() {
+        currentTime = null;
+
+        var error = assertThrows(IllegalArgumentException.class, () -> service.createSection("Work"));
+
+        assertEquals("Section creation date is required", error.getMessage());
+        assertEquals(List.of(), service.sections());
+    }
+
+    @Test
     void creationDateIsTheClockTimeWhenTheClockMovesForward() {
         service.createSection("Work");
         currentTime = NOW.plusSeconds(60);

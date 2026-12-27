@@ -15,6 +15,7 @@
 - `desktop` does not see `storage` or Jackson. Do not add such a dependency to its `pom.xml`.
 - `app` starts the application, reads config and wires the modules. No business rules and no UI elements in it.
 - Numbers and appearance go to config, rules go to code. The split is in the spec, "Config and code".
+- Create a custom exception only when some code handles it separately. For a programming error use a standard one.
 - Library and plugin versions are defined only in the root `pom.xml`.
 - Each `package-info.java` says what must not be in the package. Follow it.
 

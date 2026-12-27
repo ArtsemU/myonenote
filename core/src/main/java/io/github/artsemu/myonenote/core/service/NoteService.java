@@ -1,5 +1,6 @@
 package io.github.artsemu.myonenote.core.service;
 
+import io.github.artsemu.myonenote.core.model.InvalidSectionException;
 import io.github.artsemu.myonenote.core.model.Limits;
 import io.github.artsemu.myonenote.core.model.Section;
 
@@ -101,11 +102,11 @@ public class NoteService {
         throw new OperationRefusedException("There is no section with id " + id);
     }
 
-    /** Turns a broken model rule into a refusal with the same reason. */
+    /** Turns a broken section rule into a refusal with the same reason. Bugs in code pass through. */
     private static Section refuseIfInvalid(Supplier<Section> change) {
         try {
             return change.get();
-        } catch (IllegalArgumentException e) {
+        } catch (InvalidSectionException e) {
             throw new OperationRefusedException(e.getMessage(), e);
         }
     }
