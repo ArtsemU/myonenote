@@ -9,7 +9,7 @@ Main goal: practise working with AI (rules, subagents, skills, prompting). The a
 | Module | Responsibility | Depends on |
 |---|---|---|
 | core | Sections, pages, limits and rules | Nothing |
-| storage | Saving and loading: a folder per section with section.json and .md files | core |
+| storage | Saving and loading: one file, data/notes.json | core |
 | desktop | Window, sections, pages, editor | core |
 | app | Application startup, config reading, wiring of the modules | core, storage and desktop |
 
@@ -24,7 +24,7 @@ Cost: more pom files, and one feature often touches several modules.
 | v1. Skeleton | Four modules, packages without classes (only package-info.java), CLAUDE.md, constraints, spec, roadmap and ADRs. Finale: push to Git | Rules and context |
 | v2. Core | Sections and pages: create, rename, delete, color, limits. Covered by tests | "Write a test" skill, reviewer subagent |
 | v3. Desktop | First UI: three areas, colors, breadcrumbs. Data lives in memory and is lost on close | "Add a feature" skill, splitting a version into 3-4 prompts |
-| v4. Storage | Storage in the project folder, autosave, "Save section" and "Save all sections", protection against file corruption and a second instance | The agent plans first, codes after approval |
+| v4. Storage | One file in the project folder, "Save" button, autosave, no second instance | The agent plans first, codes after approval |
 | v5. MVP finale | Tray, always on top, Windows build, bug fixing | Tester subagent working from the use cases, journal review and rule cleanup |
 
 After the MVP: calendar, kanban, Markdown and Mermaid display, search, Android.
@@ -35,7 +35,7 @@ The build and tests are green, Arty has checked it by hand, there is a journal e
 
 ## Decision: v2 and v3 go feature by feature
 
-- Order: window with sections, section actions, then pages (core first, then UI). UI tests and the reviewer check come after that.
+- Order: window with sections, section actions, pages (core first, then UI), then storage (v4). Breadcrumbs, UI tests and the reviewer check come after storage.
 - Why: the UI is visible as early as possible, and every feature is checked by hand right away.
 - Cost: until the UI tests exist, UI mistakes are caught only by hand. Unit tests for core are still written together with the code.
 
@@ -49,12 +49,13 @@ The build and tests are green, Arty has checked it by hand, there is a journal e
 - Why: core, UI and tests are simpler; no cycle checks or drag and drop are needed.
 - Cost: if nesting is needed later, core, the file format and the UI will have to change.
 
-## Decision: one section is one folder
+## Decision: one JSON file for everything
 
-- Why: a section can be saved separately, a failure in one does not break the others, and the texts open in any editor.
-- Cost: more files than with a single JSON, and the order of writes has to be controlled.
-- Why JSON for section data: it is readable by eye, easy to compare in tests, and Jackson supports it out of the box.
-- Cost of JSON: a manual edit can break the file, so a corrupted file must be handled.
+- Replaces the earlier decision "one section is one folder", which was never implemented.
+- Why: one save operation, one atomic file replacement, no sorting and no order of writes to control. The data is small: 3 sections with 10 pages.
+- Cost: if the file is damaged, everything is unavailable. Page texts cannot be opened as separate .md files.
+- Why JSON and not an own format: it is readable by eye, Jackson supports it, and no parser has to be written.
+- Recovery of damaged files is out of the MVP: it is a rare case.
 
 ## Decision: English in the repository
 

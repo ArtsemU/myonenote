@@ -4,7 +4,7 @@
 
 - Desktop notes application: sections and pages, plain text. Java 21, Maven, JavaFX.
 - Spec and use cases: `docs/mvp-spec.md`. Versions and order of work: `docs/roadmap.md`. Decisions: `docs/adr/`.
-- Version in progress: **v2 and v3, feature by feature**.
+- Version in progress: **v4 (storage)**.
 - Build, from the project root: `mvn clean verify`
 - Run, from the project root: `mvn compile exec:java`
 

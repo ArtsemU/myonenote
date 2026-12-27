@@ -9,7 +9,7 @@ List of sections → Pages. There is no deeper nesting.
 - The application shows the list of sections right away. There is no separate "project" or "notebook" entity above them.
 - At most 3 sections, at most 10 pages in each section.
 - A page always belongs to exactly one section. A page without a section is forbidden.
-- A page is plain text, stored as an .md file and shown without formatting.
+- A page is plain text, shown without formatting.
 - The first line of a page is its title.
 - The list shows up to 20 characters of the title, then an ellipsis. The text itself is not truncated.
 - An empty first line is shown as "Untitled".
@@ -29,7 +29,7 @@ The window size is fixed, it cannot be resized or maximized. The target screen i
 - A long list or text scrolls inside its own area.
 - Window resizing and compact mode: revisit in v5.
 
-Text is #222222. Its contrast is at least 4.5 on every palette color. In v3 the text color moves to config.
+Text is #222222. Its contrast is at least 4.5 on every palette color. The text color is in the config.
 
 ## Use cases
 
@@ -39,34 +39,32 @@ Text is #222222. Its contrast is at least 4.5 on every palette color. In v3 the 
 | UC-2 | Creates a section | Enters a name, the section appears at the end of the list | Already 3 sections: the button is disabled, a hint explains why |
 | UC-3 | Renames a section | The new name is visible in the list and the breadcrumbs | An empty name is rejected |
 | UC-4 | Creates a page in the selected section | An empty page at the end of the list, the cursor is in the text | No section selected or already 10 pages: the button is disabled, a hint explains why |
-| UC-5 | Types text | The text is saved automatically, the title in the list follows the first line | Empty first line: the list shows "Untitled" |
-| UC-6 | Switches to another page | The other page opens | Unsaved text is saved first |
+| UC-5 | Types text | The text is kept in memory and saved by the next autosave, the title in the list follows the first line | Empty first line: the list shows "Untitled" |
+| UC-6 | Switches to another page | The other page opens | The text of the previous page is kept |
 | UC-7 | Changes the color of a section or a page | The palette color is visible in the list immediately | Page color is reset: the section color is shown |
 | UC-8 | Deletes the current page | After confirmation the page is deleted and a neighboring page opens | It was the last page: the section is empty, no text is shown |
 | UC-9 | Deletes a section | After a confirmation that shows the number of pages, the section and all its pages are deleted | It was the last section: an empty screen with a "Create section" button |
 | UC-10 | Clicks the section in the breadcrumbs | The first page of the section opens | The first page is already open: nothing changes |
-| UC-11 | Closes the application | Everything is saved, the data is there on the next start | Saving failed: an error message, the window does not close silently |
-| UC-12 | Clicks "Save section" | The selected section is saved immediately with all its pages | No section selected: the button is disabled |
-| UC-13 | Clicks "Save all sections" | All sections are saved immediately with their pages | No sections: the button is disabled. Some sections were not saved: a message says which ones |
+| UC-11 | Closes the application | Everything is saved without a question, the data is there on the next start | Saving failed: an error message, the window stays open |
+| UC-12 | Clicks "Save" | All sections and pages are saved immediately | Saving failed: an error message, the data stays in memory |
 
 ## Saving
 
-- Text: 1 second after the last keystroke, and also on page switch and on close.
-- Create, delete, rename, color: immediately.
-- Autosave writes only the changed section.
-- Manual saving (UC-12, UC-13) works alongside autosave and writes to the same data folder.
+- There is one save operation: it writes all sections and pages.
+- It runs when the user clicks "Save", every N minutes (N is in the config) and on close, without a question.
+- Autosave writes only if something has changed since the last save.
+- If saving fails, the data stays in memory and an error message is shown. The next autosave tries again.
+- The file is small, so it is written directly, without a background thread.
 
 ## Storage
 
-Everything is inside the project folder:
-
-- `data/<section id>/section.json` - name, color name, creation date, ordered list of pages with their colors, schema version.
-- `data/<section id>/<page id>.md` - page text.
-- One section is one self-contained folder. There is no global index, sections are ordered by creation date. Creation dates are unique: a new section always gets a later date than all existing ones. They are stored with nanosecond precision, and sections are sorted by date on loading.
-- A folder without section.json is not treated as a section.
+- Everything is in one file inside the project folder: `data/notes.json`. It is opened automatically at startup. There is no "Open" and no "Save as".
+- The file contains the schema version and the list of sections. Each section contains its id, name, color name and the list of its pages. Each page contains its id, color name or null, and text.
+- The order in the file is the order on the screen. There are no creation dates and no sorting.
+- No file: the application starts empty.
+- The file cannot be read or is invalid: the application does not start, shows the file and the reason, and does not change the file. There is no partial loading and no recovery.
+- The file is written through a temporary file that then replaces the original.
 - `data/` is in .gitignore so that personal notes do not end up in Git.
-- Files are written through a temporary file that then replaces the original. On creation the page is written first, then section.json; on deletion section.json is written first, then the page is removed.
-- A corrupted file is never overwritten.
 - Only one instance of the application runs at a time.
 
 ## Config and code
@@ -76,7 +74,7 @@ In `config/app.properties`:
 - maximum sections: 3
 - maximum pages per section: 10
 - title length in the list and section name length: 20
-- autosave delay: 1000 ms
+- autosave interval: 1 minute
 - a shade for every color name: color.RED=#F5A3A3 and so on
 - data folder: data
 - window size: 1440×800
@@ -108,8 +106,8 @@ flowchart LR
   storage --> core
 ```
 
-- core: Section, Page, NoteService (holds the list of sections, the only entry point for the UI), Limits, ChangeListener, the NoteRepository interface: load all sections, save a section, save all sections, delete a section.
-- storage: FileNoteRepository, FileModel, Mapper, SafeFileWriter.
+- core: Section, Page, NoteService (holds the list of sections, the only entry point for the UI), Limits, the NoteRepository interface: load everything, save everything.
+- storage: implementation of NoteRepository, file format, safe writing.
 - desktop: a window with three areas, breadcrumbs, color picker, confirmations, autosave. Does not see storage or Jackson.
 - app: entry point, config reading, wiring of the other modules. Contains no business rules and no UI elements.
 
@@ -119,7 +117,7 @@ flowchart LR
 |---|---|---|---|
 | Unit | core: limits, no page without a section, deleting a section with its pages, color, title | JUnit 5 | v2 |
 | UI | desktop: 4-5 main scenarios from the use cases | TestFX | v3 |
-| Integration | storage: real files in a temporary folder, loading after saving, a corrupted file | JUnit 5 | v4 |
+| Integration | storage: real files in a temporary folder, loading after saving, an unreadable file | JUnit 5 | v4 |
 | Manual | Appearance, usability, colors | Arty, following the use cases | v3 |
 
 - UI tests run with a separate command, the regular build does not wait for them.
