@@ -10,6 +10,20 @@
     -fx-spacing: 8px;
 }
 
+.section-row {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+}
+
+.section-row > .button {
+    -fx-padding: 0 6px 0 6px;
+}
+
+.color-sample {
+    -fx-pref-width: 14px;
+    -fx-pref-height: 14px;
+}
+
 .label, .button {
     -fx-text-fill: -note-text-color;
 }

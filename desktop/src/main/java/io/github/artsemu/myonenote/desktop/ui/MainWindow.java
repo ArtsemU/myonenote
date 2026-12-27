@@ -28,7 +28,7 @@ class MainWindow {
 
         root = new HBox(sections, pages, text);
         root.setId("main-window");
-        root.setStyle("-note-text-color: " + appearance.textColor() + ";");
+        root.setStyle(appearance.textColorStyle());
     }
 
     void show(Stage stage) {

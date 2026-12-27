@@ -22,4 +22,13 @@ public record Appearance(int windowWidth, int windowHeight, int sectionsWidth, i
     public Appearance {
         shades = Collections.unmodifiableMap(new EnumMap<>(shades));
     }
+
+    /** Gives the text color to main-window.css. Needed on the root of every window that uses the file. */
+    String textColorStyle() {
+        return "-note-text-color: " + textColor + ";";
+    }
+
+    String backgroundStyle(NoteColor color) {
+        return "-fx-background-color: " + shades.get(color) + ";";
+    }
 }
