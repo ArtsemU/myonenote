@@ -1,0 +1,375 @@
+package io.github.artsemu.myonenote.core.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.artsemu.myonenote.core.model.Limits;
+import io.github.artsemu.myonenote.core.model.Section;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class NoteServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-01-02T03:04:05Z");
+
+    private static final int MAX_SECTIONS = 4;
+    private static final int MAX_NAME_LENGTH = 20;
+    private static final int PALETTE_SIZE = 10;
+
+    private final NoteService service = new NoteService(
+            new TestClock(), new Limits(MAX_SECTIONS, MAX_NAME_LENGTH, PALETTE_SIZE));
+    private Instant currentTime = NOW;
+
+    @Test
+    void uc2_newSectionAppearsAtTheEndOfTheList() {
+        service.createSection("Work");
+        service.createSection("Home");
+        service.createSection("Archive");
+
+        assertEquals(List.of("Work", "Home", "Archive"), sectionNames());
+    }
+
+    @Test
+    void uc2_newSectionHasIdNameAndCreationDate() {
+        Section section = service.createSection("Work");
+
+        assertFalse(section.id().isBlank());
+        assertEquals("Work", section.name());
+        assertEquals(NOW, section.createdAt());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc2_sectionsWithTheSameNameHaveDifferentIds() {
+        Section first = service.createSection("Work");
+        Section second = service.createSection("Work");
+
+        assertNotEquals(first.id(), second.id());
+    }
+
+    @Test
+    void uc2_nameIsTrimmed() {
+        service.createSection(" \t My work \n");
+
+        assertEquals(List.of("My work"), sectionNames());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", " \t\n "})
+    void uc2_emptyNameIsRefusedWithReasonAndChangesNothing(String name) {
+        service.createSection("Work");
+        List<Section> before = service.sections();
+
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.createSection(name));
+
+        assertEquals("Section name must not be empty", refusal.getMessage());
+        assertEquals(before, service.sections());
+    }
+
+    @Test
+    void uc2_sectionAboveTheLimitIsRefusedWithReasonAndChangesNothing() {
+        for (int i = 1; i <= MAX_SECTIONS; i++) {
+            service.createSection("Section " + i);
+        }
+        List<Section> before = service.sections();
+        assertEquals(MAX_SECTIONS, before.size());
+
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.createSection("Extra"));
+
+        assertEquals("There can be at most 4 sections", refusal.getMessage());
+        assertEquals(before, service.sections());
+    }
+
+    @Test
+    void uc2_creatingWorksAgainAfterADeleteAtTheLimit() {
+        for (int i = 1; i <= MAX_SECTIONS; i++) {
+            service.createSection("Section " + i);
+        }
+        service.deleteSection(service.sections().get(0).id());
+
+        service.createSection("Extra");
+
+        assertEquals(List.of("Section 2", "Section 3", "Section 4", "Extra"), sectionNames());
+    }
+
+    @Test
+    void uc2_longestAllowedNameIsAcceptedAndLengthIsCountedAfterTrimming() {
+        String longest = "a".repeat(MAX_NAME_LENGTH);
+
+        service.createSection("  " + longest + "  ");
+
+        assertEquals(List.of(longest), sectionNames());
+    }
+
+    @Test
+    void uc2_tooLongNameIsRefusedWithReasonAndChangesNothing() {
+        service.createSection("Work");
+        List<Section> before = service.sections();
+
+        var refusal = assertThrows(OperationRefusedException.class,
+                () -> service.createSection("a".repeat(MAX_NAME_LENGTH + 1)));
+
+        assertEquals("Section name must be at most 20 characters", refusal.getMessage());
+        assertEquals(before, service.sections());
+    }
+
+    @Test
+    void uc2_emojiCountsAsOneCharacterOfTheName() {
+        String longest = "\uD83D\uDCD3".repeat(MAX_NAME_LENGTH);
+
+        service.createSection(longest);
+
+        assertEquals(List.of(longest), sectionNames());
+        assertThrows(OperationRefusedException.class, () -> service.createSection(longest + "a"));
+    }
+
+    @Test
+    void creationDateIsTheClockTimeWhenTheClockMovesForward() {
+        service.createSection("Work");
+        currentTime = NOW.plusSeconds(60);
+
+        assertEquals(NOW.plusSeconds(60), service.createSection("Home").createdAt());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -60})
+    void newSectionIsLaterThanAllExistingOnesWhenTheClockDoesNotMoveForward(long clockShiftSeconds) {
+        service.createSection("Work");
+        currentTime = NOW.plusSeconds(clockShiftSeconds);
+        service.createSection("Home");
+        service.createSection("Archive");
+
+        List<Instant> dates = service.sections().stream().map(Section::createdAt).toList();
+        assertTrue(dates.get(1).isAfter(dates.get(0)), dates.toString());
+        assertTrue(dates.get(2).isAfter(dates.get(1)), dates.toString());
+    }
+
+    @Test
+    void uc3_renamedSectionHasTheNewNameAndKeepsEverythingElse() {
+        Section work = service.createSection("Work");
+        Section home = service.createSection("Home");
+        Section archive = service.createSection("Archive");
+        service.changeSectionColor(home.id(), 4);
+
+        service.renameSection(home.id(), "Family");
+
+        Section expected = new Section(home.id(), "Family", 4, home.createdAt());
+        assertEquals(List.of(work, expected, archive), service.sections());
+    }
+
+    @Test
+    void uc3_newNameIsTrimmed() {
+        Section section = service.createSection("Work");
+
+        service.renameSection(section.id(), " \t My work \n");
+
+        assertEquals(List.of("My work"), sectionNames());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", " \t\n "})
+    void uc3_emptyNewNameIsRefusedWithReasonAndChangesNothing(String newName) {
+        Section section = service.createSection("Work");
+
+        var refusal = assertThrows(
+                OperationRefusedException.class, () -> service.renameSection(section.id(), newName));
+
+        assertEquals("Section name must not be empty", refusal.getMessage());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc3_longestAllowedNewNameIsAcceptedAndLengthIsCountedAfterTrimming() {
+        Section section = service.createSection("Work");
+        String longest = "a".repeat(MAX_NAME_LENGTH);
+
+        service.renameSection(section.id(), "  " + longest + "  ");
+
+        assertEquals(List.of(longest), sectionNames());
+    }
+
+    @Test
+    void uc3_tooLongNewNameIsRefusedWithReasonAndChangesNothing() {
+        Section section = service.createSection("Work");
+
+        var refusal = assertThrows(OperationRefusedException.class,
+                () -> service.renameSection(section.id(), "a".repeat(MAX_NAME_LENGTH + 1)));
+
+        assertEquals("Section name must be at most 20 characters", refusal.getMessage());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown"})
+    void uc3_renamingAnUnknownIdIsRefusedWithReasonAndChangesNothing(String id) {
+        Section section = service.createSection("Work");
+
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.renameSection(id, "Home"));
+
+        assertEquals("There is no section with id " + id, refusal.getMessage());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void newSectionHasTheFirstPaletteColor() {
+        assertEquals(0, service.createSection("Work").color());
+    }
+
+    @Test
+    void uc7_recoloredSectionHasTheNewColorAndKeepsEverythingElse() {
+        Section work = service.createSection("Work");
+        Section home = service.createSection("Home");
+        Section archive = service.createSection("Archive");
+
+        service.changeSectionColor(home.id(), 3);
+
+        Section expected = new Section(home.id(), "Home", 3, home.createdAt());
+        assertEquals(List.of(work, expected, archive), service.sections());
+    }
+
+    @Test
+    void uc7_colorCanBeChangedBackToTheFirstOne() {
+        Section section = service.createSection("Work");
+        service.changeSectionColor(section.id(), 3);
+
+        service.changeSectionColor(section.id(), 0);
+
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc7_lastPaletteColorIsAccepted() {
+        Section section = service.createSection("Work");
+
+        service.changeSectionColor(section.id(), PALETTE_SIZE - 1);
+
+        assertEquals(PALETTE_SIZE - 1, service.sections().get(0).color());
+    }
+
+    @Test
+    void uc7_colorOutsideThePaletteIsRefusedWithReasonAndChangesNothing() {
+        Section section = service.createSection("Work");
+
+        var refusal = assertThrows(OperationRefusedException.class,
+                () -> service.changeSectionColor(section.id(), PALETTE_SIZE));
+
+        assertEquals("The palette has only 10 colors", refusal.getMessage());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc7_negativeColorIsRefusedWithReasonAndChangesNothing() {
+        Section section = service.createSection("Work");
+
+        var refusal = assertThrows(
+                OperationRefusedException.class, () -> service.changeSectionColor(section.id(), -1));
+
+        assertEquals("Section color must not be negative", refusal.getMessage());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown"})
+    void uc7_recoloringAnUnknownIdIsRefusedWithReasonAndChangesNothing(String id) {
+        Section section = service.createSection("Work");
+
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.changeSectionColor(id, 3));
+
+        assertEquals("There is no section with id " + id, refusal.getMessage());
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void uc9_deletedSectionDisappearsAndTheOrderOfTheRestIsKept() {
+        service.createSection("Work");
+        Section home = service.createSection("Home");
+        service.createSection("Archive");
+        service.createSection("Ideas");
+
+        service.deleteSection(home.id());
+
+        assertEquals(List.of("Work", "Archive", "Ideas"), sectionNames());
+    }
+
+    @Test
+    void uc9_deletingTheLastRemainingSectionLeavesAnEmptyList() {
+        Section section = service.createSection("Work");
+
+        service.deleteSection(section.id());
+
+        assertEquals(List.of(), service.sections());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown"})
+    void uc9_deletingAnUnknownIdIsRefusedWithReasonAndChangesNothing(String id) {
+        service.createSection("Work");
+        service.createSection("Home");
+        List<Section> before = service.sections();
+
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.deleteSection(id));
+
+        assertEquals("There is no section with id " + id, refusal.getMessage());
+        assertEquals(before, service.sections());
+    }
+
+    @Test
+    void sectionListCannotBeChangedFromOutside() {
+        Section section = service.createSection("Work");
+        List<Section> sections = service.sections();
+
+        assertThrows(UnsupportedOperationException.class, () -> sections.add(section));
+        assertThrows(UnsupportedOperationException.class, () -> sections.remove(0));
+        assertThrows(UnsupportedOperationException.class, () -> sections.set(0, section));
+        assertEquals(List.of(section), service.sections());
+    }
+
+    @Test
+    void earlierListIsNotAffectedByNewSections() {
+        List<Section> before = service.sections();
+
+        service.createSection("Work");
+
+        assertEquals(List.of(), before);
+    }
+
+    private List<String> sectionNames() {
+        return service.sections().stream().map(Section::name).toList();
+    }
+
+    /** Shows {@link #currentTime}, which a test can move in any direction. */
+    private class TestClock extends Clock {
+
+        @Override
+        public Instant instant() {
+            return currentTime;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new UnsupportedOperationException();
+        }
+    }
+}

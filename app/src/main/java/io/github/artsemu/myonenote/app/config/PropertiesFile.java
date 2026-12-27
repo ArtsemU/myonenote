@@ -1,0 +1,75 @@
+package io.github.artsemu.myonenote.app.config;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Properties;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/** A properties file where every requested value is required and checked. No default values. */
+class PropertiesFile {
+
+    private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
+
+    private final Path file;
+    private final Properties properties;
+
+    private PropertiesFile(Path file, Properties properties) {
+        this.file = file;
+        this.properties = properties;
+    }
+
+    static PropertiesFile read(Path file) {
+        if (!Files.isRegularFile(file)) {
+            throw new InvalidConfigException("Config file not found: " + file);
+        }
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(file)) {
+            properties.load(reader);
+        } catch (IOException | IllegalArgumentException e) {
+            throw new InvalidConfigException("Config file cannot be read: " + file, e);
+        }
+        return new PropertiesFile(file, properties);
+    }
+
+    int positiveInt(String key) {
+        String value = required(key);
+        try {
+            int number = Integer.parseInt(value);
+            if (number > 0) {
+                return number;
+            }
+        } catch (NumberFormatException e) {
+            // Refused below together with zero and negative numbers.
+        }
+        throw invalid(key, value, "a whole number, 1 or more");
+    }
+
+    /** Reads a comma-separated list of #RRGGBB colors. */
+    List<String> colors(String key) {
+        String value = required(key);
+        List<String> colors = Stream.of(value.split(",", -1)).map(String::strip).toList();
+        for (String color : colors) {
+            if (!COLOR.matcher(color).matches()) {
+                throw invalid(key, color, "colors as #RRGGBB, separated by commas");
+            }
+        }
+        return colors;
+    }
+
+    private String required(String key) {
+        String value = properties.getProperty(key);
+        if (value == null || value.isBlank()) {
+            throw new InvalidConfigException("Config file " + file + ": value of '" + key + "' is missing");
+        }
+        return value.strip();
+    }
+
+    private InvalidConfigException invalid(String key, String value, String expected) {
+        return new InvalidConfigException("Config file " + file + ": invalid value '" + value
+                + "' of '" + key + "', expected " + expected);
+    }
+}
