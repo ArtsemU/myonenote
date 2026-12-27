@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.artsemu.myonenote.core.model.Limits;
 import io.github.artsemu.myonenote.core.model.NoteColor;
+import io.github.artsemu.myonenote.core.model.Page;
 import io.github.artsemu.myonenote.core.model.Section;
 
 import java.time.Clock;
@@ -28,9 +29,11 @@ class NoteServiceTest {
 
     private static final int MAX_SECTIONS = 4;
     private static final int MAX_NAME_LENGTH = 20;
+    private static final int MAX_PAGES = 3;
+    private static final int MAX_TITLE_LENGTH = 10;
 
     private final NoteService service = new NoteService(
-            new TestClock(), new Limits(MAX_SECTIONS, MAX_NAME_LENGTH));
+            new TestClock(), new Limits(MAX_SECTIONS, MAX_NAME_LENGTH, MAX_PAGES, MAX_TITLE_LENGTH));
     private Instant currentTime = NOW;
 
     @Test
@@ -361,6 +364,197 @@ class NoteServiceTest {
         service.createSection("Work");
 
         assertEquals(List.of(), before);
+    }
+
+    @Test
+    void uc4_newPageIsEmptyAndAppearsAtTheEndOfItsSection() {
+        Section work = service.createSection("Work");
+        Section home = service.createSection("Home");
+
+        Page first = service.createPage(work.id());
+        Page second = service.createPage(work.id());
+
+        assertEquals("", first.text());
+        assertFalse(first.id().isBlank());
+        assertNotEquals(first.id(), second.id());
+        assertEquals(List.of(first, second), service.pages(work.id()));
+        assertEquals(List.of(), service.pages(home.id()));
+    }
+
+    @Test
+    void uc4_pageAboveTheLimitIsRefusedWithReasonAndChangesNothing() {
+        Section section = sectionWithPages("Work", MAX_PAGES);
+        List<Page> before = service.pages(section.id());
+        assertEquals(MAX_PAGES, before.size());
+
+        var refusal = assertThrows(OperationRefusedException.class, () -> service.createPage(section.id()));
+
+        assertEquals("There can be at most 3 pages in a section", refusal.getMessage());
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @Test
+    void uc4_pageCanBeCreatedOnlyBelowTheLimitOfItsSection() {
+        Section work = service.createSection("Work");
+        Section home = service.createSection("Home");
+        for (int i = 1; i <= MAX_PAGES; i++) {
+            assertTrue(service.canCreatePage(work.id()), "before page " + i);
+            service.createPage(work.id());
+        }
+
+        assertFalse(service.canCreatePage(work.id()));
+        assertTrue(service.canCreatePage(home.id()));
+        Page page = service.createPage(home.id());
+        assertEquals(List.of(page), service.pages(home.id()));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown"})
+    void uc4_pageInAnUnknownSectionIsRefusedWithReasonAndChangesNothing(String sectionId) {
+        Section section = sectionWithPages("Work", 1);
+        List<Page> before = service.pages(section.id());
+        String reason = "There is no section with id " + sectionId;
+
+        assertRefused(reason, () -> service.createPage(sectionId));
+        assertRefused(reason, () -> service.canCreatePage(sectionId));
+        assertRefused(reason, () -> service.pages(sectionId));
+
+        assertEquals(List.of(section), service.sections());
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @Test
+    void uc5_changedTextIsStoredExactlyAndOtherPagesAreKept() {
+        Section work = sectionWithPages("Work", 3);
+        Section home = sectionWithPages("Home", 1);
+        List<Page> before = service.pages(work.id());
+        List<Page> homeBefore = service.pages(home.id());
+        String text = " \t Title \r\n\n  body  \n";
+
+        service.changePageText(before.get(1).id(), text);
+
+        Page expected = new Page(before.get(1).id(), text);
+        assertEquals(List.of(before.get(0), expected, before.get(2)), service.pages(work.id()));
+        assertEquals(homeBefore, service.pages(home.id()));
+        assertEquals(expected, service.page(expected.id()));
+    }
+
+    @Test
+    void uc5_textCanBecomeEmptyAgain() {
+        Section section = service.createSection("Work");
+        Page page = service.createPage(section.id());
+        service.changePageText(page.id(), "text");
+
+        service.changePageText(page.id(), "");
+
+        assertEquals(List.of(page), service.pages(section.id()));
+    }
+
+    @Test
+    void uc5_missingTextIsABugInCodeAndChangesNothing() {
+        Section section = sectionWithPages("Work", 1);
+        List<Page> before = service.pages(section.id());
+
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> service.changePageText(before.get(0).id(), null));
+
+        assertEquals("Page text is required", error.getMessage());
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "unknown"})
+    void uc5_unknownPageIsRefusedWithReasonAndChangesNothing(String id) {
+        Section section = sectionWithPages("Work", 1);
+        List<Page> before = service.pages(section.id());
+
+        assertRefused("There is no page with id " + id, () -> service.page(id));
+        assertRefused("There is no page with id " + id, () -> service.changePageText(id, "text"));
+
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @Test
+    void uc5_listTitleUpToTheLimitIsNotCut() {
+        String longest = "a".repeat(MAX_TITLE_LENGTH);
+
+        assertEquals(longest, service.listTitle(new Page("id-1", "  " + longest + "  \nbody")));
+        assertEquals("Untitled", service.listTitle(new Page("id-1", "")));
+    }
+
+    @Test
+    void uc5_listTitleAboveTheLimitIsCutAndTheTextIsNotChanged() {
+        Section section = sectionWithPages("Work", 1);
+        String id = service.pages(section.id()).get(0).id();
+        String text = "a".repeat(MAX_TITLE_LENGTH) + "b\nbody";
+        service.changePageText(id, text);
+
+        String title = service.listTitle(service.page(id));
+
+        assertEquals("a".repeat(MAX_TITLE_LENGTH) + "\u2026", title);
+        assertEquals(text, service.page(id).text());
+    }
+
+    @Test
+    void uc5_emojiCountsAsOneCharacterOfTheListTitle() {
+        String longest = "\uD83D\uDCD3".repeat(MAX_TITLE_LENGTH);
+
+        assertEquals(longest, service.listTitle(new Page("id-1", longest)));
+        assertEquals(longest + "\u2026", service.listTitle(new Page("id-1", longest + "a")));
+    }
+
+    @Test
+    void uc9_deletingASectionDeletesItsPagesAndKeepsTheOthers() {
+        Section work = sectionWithPages("Work", 2);
+        Section home = sectionWithPages("Home", 2);
+        List<Page> deleted = service.pages(work.id());
+        List<Page> kept = service.pages(home.id());
+
+        service.deleteSection(work.id());
+
+        for (Page page : deleted) {
+            assertRefused("There is no page with id " + page.id(), () -> service.page(page.id()));
+        }
+        assertRefused("There is no section with id " + work.id(), () -> service.pages(work.id()));
+        assertEquals(kept, service.pages(home.id()));
+    }
+
+    @Test
+    void uc3_uc7_renameAndColorChangeOfASectionKeepItsPages() {
+        Section section = sectionWithPages("Work", 2);
+        List<Page> before = service.pages(section.id());
+
+        service.renameSection(section.id(), "Job");
+        service.changeSectionColor(section.id(), NoteColor.SKY);
+
+        assertEquals(before, service.pages(section.id()));
+    }
+
+    @Test
+    void pageListCannotBeChangedFromOutsideAndIsASnapshot() {
+        Section section = sectionWithPages("Work", 1);
+        List<Page> before = service.pages(section.id());
+
+        assertThrows(UnsupportedOperationException.class, () -> before.remove(0));
+        service.createPage(section.id());
+
+        assertEquals(1, before.size());
+        assertEquals(2, service.pages(section.id()).size());
+    }
+
+    private Section sectionWithPages(String name, int count) {
+        Section section = service.createSection(name);
+        for (int i = 1; i <= count; i++) {
+            service.changePageText(service.createPage(section.id()).id(), name + " " + i);
+        }
+        return section;
+    }
+
+    private static void assertRefused(String reason, Runnable operation) {
+        var refusal = assertThrows(OperationRefusedException.class, operation::run);
+        assertEquals(reason, refusal.getMessage());
     }
 
     private List<String> sectionNames() {

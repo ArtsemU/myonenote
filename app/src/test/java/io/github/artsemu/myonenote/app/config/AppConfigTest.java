@@ -46,6 +46,8 @@ class AppConfigTest {
             "color.BLUE", "#000008"));
 
     AppConfigTest() {
+        values.put("page.max-count", "9");
+        values.put("page.title.max-length", "11");
         values.put("window.width", "1001");
         values.put("window.height", "702");
         values.put("window.sections.width", "203");
@@ -59,7 +61,7 @@ class AppConfigTest {
     void validFileGivesLimitsSizesAndColors() throws IOException {
         AppConfig config = AppConfig.read(writeConfig());
 
-        assertEquals(new Limits(5, 7), config.limits());
+        assertEquals(new Limits(5, 7, 9, 11), config.limits());
         assertEquals(new Appearance(1001, 702, 203, 304, "#00000B", Map.of(
                 NoteColor.RED, "#FFFFFF",
                 NoteColor.ORANGE, "#abcdef",
@@ -92,7 +94,7 @@ class AppConfigTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"section.max-count", "section.name.max-length",
+    @ValueSource(strings = {"section.max-count", "section.name.max-length", "page.max-count", "page.title.max-length",
             "window.width", "window.height", "window.sections.width", "window.pages.width", "text.color",
             "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
             "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
@@ -103,7 +105,7 @@ class AppConfigTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"section.max-count", "section.name.max-length",
+    @ValueSource(strings = {"section.max-count", "section.name.max-length", "page.max-count", "page.title.max-length",
             "window.width", "window.height", "window.sections.width", "window.pages.width", "text.color",
             "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
             "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
@@ -123,6 +125,8 @@ class AppConfigTest {
             section.name.max-length | 0
             section.name.max-length | -1
             section.name.max-length | twenty
+            page.max-count          | 0
+            page.title.max-length   | long
             window.width            | 0
             window.height           | -1
             window.sections.width   | wide
@@ -146,7 +150,7 @@ class AppConfigTest {
     void realConfigIsValid() {
         AppConfig config = AppConfig.read(REAL_CONFIG);
 
-        assertEquals(new Limits(3, 20), config.limits());
+        assertEquals(new Limits(3, 20, 10, 20), config.limits());
         Appearance appearance = config.appearance();
         assertEquals(new Appearance(1440, 800, 220, 280, "#222222", appearance.shades()), appearance);
         List<String> upperCase = appearance.shades().values().stream().map(String::toUpperCase).toList();

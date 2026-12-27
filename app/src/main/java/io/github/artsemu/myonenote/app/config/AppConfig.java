@@ -21,7 +21,9 @@ public record AppConfig(Limits limits, Appearance appearance) {
         PropertiesFile properties = PropertiesFile.read(file);
         Limits limits = new Limits(
                 properties.positiveInt("section.max-count"),
-                properties.positiveInt("section.name.max-length"));
+                properties.positiveInt("section.name.max-length"),
+                properties.positiveInt("page.max-count"),
+                properties.positiveInt("page.title.max-length"));
         Map<NoteColor, String> shades = new EnumMap<>(NoteColor.class);
         for (NoteColor color : NoteColor.values()) {
             shades.put(color, properties.shade("color." + color.name()));
