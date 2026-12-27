@@ -95,6 +95,27 @@ class NoteServiceTest {
     }
 
     @Test
+    void uc2_sectionCanBeCreatedOnlyBelowTheLimit() {
+        for (int i = 1; i <= MAX_SECTIONS; i++) {
+            assertTrue(service.canCreateSection(), "before section " + i);
+            service.createSection("Section " + i);
+        }
+
+        assertFalse(service.canCreateSection());
+    }
+
+    @Test
+    void uc2_sectionCanBeCreatedAgainAfterADeleteAtTheLimit() {
+        for (int i = 1; i <= MAX_SECTIONS; i++) {
+            service.createSection("Section " + i);
+        }
+
+        service.deleteSection(service.sections().get(0).id());
+
+        assertTrue(service.canCreateSection());
+    }
+
+    @Test
     void uc2_creatingWorksAgainAfterADeleteAtTheLimit() {
         for (int i = 1; i <= MAX_SECTIONS; i++) {
             service.createSection("Section " + i);

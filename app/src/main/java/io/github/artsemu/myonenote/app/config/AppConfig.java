@@ -2,9 +2,9 @@ package io.github.artsemu.myonenote.app.config;
 
 import io.github.artsemu.myonenote.core.model.Limits;
 import io.github.artsemu.myonenote.core.model.NoteColor;
+import io.github.artsemu.myonenote.desktop.ui.Appearance;
 
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -12,13 +12,9 @@ import java.util.Map;
  * Settings of the application as ready values.
  *
  * @param limits limits for {@code core}
- * @param shades a shade as #RRGGBB for every color name
+ * @param appearance sizes and colors for {@code desktop}
  */
-public record AppConfig(Limits limits, Map<NoteColor, String> shades) {
-
-    public AppConfig {
-        shades = Collections.unmodifiableMap(new EnumMap<>(shades));
-    }
+public record AppConfig(Limits limits, Appearance appearance) {
 
     /** @throws InvalidConfigException if the file or a value is missing or invalid */
     public static AppConfig read(Path file) {
@@ -30,6 +26,13 @@ public record AppConfig(Limits limits, Map<NoteColor, String> shades) {
         for (NoteColor color : NoteColor.values()) {
             shades.put(color, properties.shade("color." + color.name()));
         }
-        return new AppConfig(limits, shades);
+        Appearance appearance = new Appearance(
+                properties.positiveInt("window.width"),
+                properties.positiveInt("window.height"),
+                properties.positiveInt("window.sections.width"),
+                properties.positiveInt("window.pages.width"),
+                properties.shade("text.color"),
+                shades);
+        return new AppConfig(limits, appearance);
     }
 }

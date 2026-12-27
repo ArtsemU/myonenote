@@ -1,0 +1,25 @@
+package io.github.artsemu.myonenote.desktop.ui;
+
+import io.github.artsemu.myonenote.core.model.NoteColor;
+
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * Sizes in pixels and colors as #RRGGBB. They come from config as ready values.
+ *
+ * @param windowWidth including the frame
+ * @param windowHeight including the frame
+ * @param sectionsWidth width of the left area
+ * @param pagesWidth width of the middle area, the remaining width is text
+ * @param textColor color of all texts
+ * @param shades a shade for every color name
+ */
+public record Appearance(int windowWidth, int windowHeight, int sectionsWidth, int pagesWidth,
+                         String textColor, Map<NoteColor, String> shades) {
+
+    public Appearance {
+        shades = Collections.unmodifiableMap(new EnumMap<>(shades));
+    }
+}

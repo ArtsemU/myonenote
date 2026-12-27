@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.artsemu.myonenote.core.model.Limits;
 import io.github.artsemu.myonenote.core.model.NoteColor;
+import io.github.artsemu.myonenote.desktop.ui.Appearance;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,7 +28,6 @@ class AppConfigTest {
     /** Tests run in the folder of the app module, the config is in the project root. */
     private static final Path REAL_CONFIG = Path.of("..", "config", "app.properties");
 
-    private static final String TEXT_COLOR = "#222222";
     private static final double MIN_CONTRAST = 4.5;
 
     @TempDir
@@ -46,16 +46,21 @@ class AppConfigTest {
             "color.BLUE", "#000008"));
 
     AppConfigTest() {
+        values.put("window.width", "1001");
+        values.put("window.height", "702");
+        values.put("window.sections.width", "203");
+        values.put("window.pages.width", "304");
+        values.put("text.color", "#00000B");
         values.put("color.PURPLE", "#000009");
         values.put("color.PINK", "#00000A");
     }
 
     @Test
-    void validFileGivesLimitsAndAShadeForEveryColor() throws IOException {
+    void validFileGivesLimitsSizesAndColors() throws IOException {
         AppConfig config = AppConfig.read(writeConfig());
 
         assertEquals(new Limits(5, 7), config.limits());
-        assertEquals(Map.of(
+        assertEquals(new Appearance(1001, 702, 203, 304, "#00000B", Map.of(
                 NoteColor.RED, "#FFFFFF",
                 NoteColor.ORANGE, "#abcdef",
                 NoteColor.YELLOW, "#000003",
@@ -65,7 +70,7 @@ class AppConfigTest {
                 NoteColor.SKY, "#000007",
                 NoteColor.BLUE, "#000008",
                 NoteColor.PURPLE, "#000009",
-                NoteColor.PINK, "#00000A"), config.shades());
+                NoteColor.PINK, "#00000A")), config.appearance());
     }
 
     @Test
@@ -88,6 +93,7 @@ class AppConfigTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"section.max-count", "section.name.max-length",
+            "window.width", "window.height", "window.sections.width", "window.pages.width", "text.color",
             "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
             "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
     void missingValueIsAnErrorThatNamesTheFileAndTheKey(String key) throws IOException {
@@ -98,6 +104,7 @@ class AppConfigTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"section.max-count", "section.name.max-length",
+            "window.width", "window.height", "window.sections.width", "window.pages.width", "text.color",
             "color.RED", "color.ORANGE", "color.YELLOW", "color.LIME", "color.GREEN",
             "color.TEAL", "color.SKY", "color.BLUE", "color.PURPLE", "color.PINK"})
     void emptyValueIsAnErrorThatNamesTheFileAndTheKey(String key) throws IOException {
@@ -116,6 +123,11 @@ class AppConfigTest {
             section.name.max-length | 0
             section.name.max-length | -1
             section.name.max-length | twenty
+            window.width            | 0
+            window.height           | -1
+            window.sections.width   | wide
+            window.pages.width      | 2.5
+            text.color              | black
             color.RED               | red
             color.RED               | FFFFFF
             color.RED               | '#FFF'
@@ -135,20 +147,22 @@ class AppConfigTest {
         AppConfig config = AppConfig.read(REAL_CONFIG);
 
         assertEquals(new Limits(3, 20), config.limits());
-        List<String> upperCase = config.shades().values().stream().map(String::toUpperCase).toList();
+        Appearance appearance = config.appearance();
+        assertEquals(new Appearance(1440, 800, 220, 280, "#222222", appearance.shades()), appearance);
+        List<String> upperCase = appearance.shades().values().stream().map(String::toUpperCase).toList();
         assertEquals(10, new HashSet<>(upperCase).size(), "colors must be different: " + upperCase);
     }
 
     @Test
     void textIsReadableOnEveryColorOfTheRealConfig() {
-        AppConfig config = AppConfig.read(REAL_CONFIG);
+        Appearance appearance = AppConfig.read(REAL_CONFIG).appearance();
 
-        List<String> unreadable = config.shades().values().stream()
-                .filter(color -> contrast(TEXT_COLOR, color) < MIN_CONTRAST)
+        List<String> unreadable = appearance.shades().values().stream()
+                .filter(color -> contrast(appearance.textColor(), color) < MIN_CONTRAST)
                 .toList();
 
         assertEquals(List.of(), unreadable,
-                "contrast with " + TEXT_COLOR + " must be at least " + MIN_CONTRAST);
+                "contrast with " + appearance.textColor() + " must be at least " + MIN_CONTRAST);
     }
 
     /** Contrast ratio by WCAG 2: from 1 for equal colors to 21 for black and white. */

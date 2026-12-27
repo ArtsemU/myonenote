@@ -1,0 +1,20 @@
+/* Spacing only. Sizes of the areas and all colors of notes and text come from config. */
+
+.area {
+    -fx-padding: 8px;
+    -fx-spacing: 8px;
+    -fx-border-color: transparent -fx-box-border transparent transparent;
+}
+
+.form, .buttons {
+    -fx-spacing: 8px;
+}
+
+.label, .button {
+    -fx-text-fill: -note-text-color;
+}
+
+/* A gap between sections, otherwise neighbors of the same color look like one. */
+#section-list .list-cell:filled {
+    -fx-background-insets: 0 0 2px 0;
+}

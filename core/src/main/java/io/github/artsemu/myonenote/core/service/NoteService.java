@@ -33,6 +33,11 @@ public class NoteService {
         this.limits = Objects.requireNonNull(limits);
     }
 
+    /** Tells whether the limit allows one more section. */
+    public boolean canCreateSection() {
+        return sections.size() < limits.maxSections();
+    }
+
     /**
      * Creates a section at the end of the list.
      *
@@ -40,7 +45,7 @@ public class NoteService {
      *         or the name is empty or too long after trimming
      */
     public Section createSection(String name) {
-        if (sections.size() >= limits.maxSections()) {
+        if (!canCreateSection()) {
             throw new OperationRefusedException(
                     "There can be at most " + limits.maxSections() + " sections");
         }
