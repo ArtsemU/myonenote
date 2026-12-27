@@ -2,6 +2,8 @@ package io.github.artsemu.myonenote.desktop.ui;
 
 import io.github.artsemu.myonenote.core.service.NoteService;
 
+import java.time.Duration;
+
 import javafx.scene.Scene;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -13,8 +15,9 @@ class MainWindow {
 
     private final Appearance appearance;
     private final HBox root;
+    private final SaveArea saveArea;
 
-    MainWindow(NoteService service, Appearance appearance) {
+    MainWindow(NoteService service, Appearance appearance, Duration autosaveInterval) {
         this.appearance = appearance;
 
         PageEditor editor = new PageEditor(service);
@@ -22,7 +25,8 @@ class MainWindow {
         PagesArea pages = new PagesArea(service, appearance, editor);
         fixWidth(pages, appearance.pagesWidth());
         SectionsArea sections = new SectionsArea(service, appearance, pages::show);
-        sections.getChildren().add(new SaveArea(service));
+        saveArea = new SaveArea(service, appearance, autosaveInterval);
+        sections.getChildren().add(saveArea);
         fixWidth(sections, appearance.sectionsWidth());
 
         root = new HBox(sections, pages, editor);
@@ -38,7 +42,13 @@ class MainWindow {
         stage.setWidth(appearance.windowWidth());
         stage.setHeight(appearance.windowHeight());
         stage.setResizable(false);
+        stage.setOnCloseRequest(event -> {
+            if (!saveArea.saveBeforeClosing()) {
+                event.consume();
+            }
+        });
         stage.show();
+        saveArea.startAutosave();
     }
 
     private static void fixWidth(Region area, double width) {

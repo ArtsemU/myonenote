@@ -6,6 +6,13 @@
     -fx-border-color: transparent -fx-box-border transparent transparent;
 }
 
+/* A fixed height: a new status must not resize the section list above it, otherwise autosave would move its scroll. */
+#save-status {
+    -fx-min-height: 7.5em;
+    -fx-max-height: 7.5em;
+    -fx-alignment: top-left;
+}
+
 .form, .buttons {
     -fx-spacing: 8px;
 }
@@ -29,8 +36,8 @@
 #main-window .button,
 #main-window .text-input,
 #main-window .list-cell:filled,
-.delete-dialog .label,
-.delete-dialog .button,
+.confirm-dialog .label,
+.confirm-dialog .button,
 .note-menu-item .label {
     -fx-text-fill: -note-text-color;
 }

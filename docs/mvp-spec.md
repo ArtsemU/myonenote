@@ -45,7 +45,7 @@ Text is #222222. Its contrast is at least 4.5 on every palette color. The text c
 | UC-8 | Deletes the current page | After confirmation the page is deleted and a neighboring page opens | It was the last page: the section is empty, no text is shown |
 | UC-9 | Deletes a section | After a confirmation that shows the number of pages, the section and all its pages are deleted | It was the last section: an empty screen with a "Create section" button |
 | UC-10 | Clicks the section in the breadcrumbs | The first page of the section opens | The first page is already open: nothing changes |
-| UC-11 | Closes the application | Everything is saved without a question, the data is there on the next start | Saving failed: an error message, the window stays open |
+| UC-11 | Closes the application | Everything is saved without a question, the data is there on the next start | Saving failed: an error message with "Cancel" (default) and "Close without saving" |
 | UC-12 | Clicks "Save" | All sections and pages are saved immediately | Saving failed: an error message, the data stays in memory |
 
 ## Saving

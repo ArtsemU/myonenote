@@ -17,7 +17,9 @@ import io.github.artsemu.myonenote.core.repository.SectionWithPages;
 import io.github.artsemu.myonenote.core.repository.StorageException;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -746,6 +748,86 @@ class NoteServiceTest {
         repository.error = null;
         service.save();
         assertEquals(contentOf(service), repository.saved);
+    }
+
+    @Test
+    void uc11_nothingIsUnsavedRightAfterTheStart() {
+        sectionWithPages("Work", 1);
+        service.save();
+
+        assertFalse(new NoteService(LIMITS, new MemoryRepository()).hasUnsavedChanges());
+        assertFalse(new NoteService(LIMITS, repository).hasUnsavedChanges());
+    }
+
+    @Test
+    void uc11_everyChangeMakesTheDataUnsavedAndASaveClearsIt() {
+        Section work = sectionWithPages("Work", 2);
+        String page = service.pages(work.id()).get(0).id();
+        Map<String, Runnable> changes = new LinkedHashMap<>();
+        changes.put("create section", () -> service.createSection("Home"));
+        changes.put("rename section", () -> service.renameSection(work.id(), "Job"));
+        changes.put("section color", () -> service.changeSectionColor(work.id(), NoteColor.SKY));
+        changes.put("create page", () -> service.createPage(work.id()));
+        changes.put("page text", () -> service.changePageText(page, "new"));
+        changes.put("page color", () -> service.changePageColor(page, NoteColor.LIME));
+        changes.put("reset page color", () -> service.resetPageColor(page));
+        changes.put("delete page", () -> service.deletePage(page));
+        changes.put("delete section", () -> service.deleteSection(work.id()));
+
+        changes.forEach((name, change) -> {
+            service.save();
+            assertFalse(service.hasUnsavedChanges(), "saved before: " + name);
+            change.run();
+            assertTrue(service.hasUnsavedChanges(), name);
+        });
+    }
+
+    @Test
+    void uc11_refusedOperationsAndBugsInCodeDoNotMakeTheDataUnsaved() {
+        Section work = sectionWithPages("Work", MAX_PAGES);
+        String page = service.pages(work.id()).get(0).id();
+        String tooLong = "a".repeat(MAX_NAME_LENGTH + 1);
+        List<Runnable> refused = new ArrayList<>(List.of(
+                () -> service.createSection(" "),
+                () -> service.createSection(tooLong),
+                () -> service.renameSection(work.id(), ""),
+                () -> service.renameSection(work.id(), tooLong),
+                () -> service.renameSection("unknown", "Home"),
+                () -> service.changeSectionColor("unknown", NoteColor.SKY),
+                () -> service.changeSectionColor(work.id(), null),
+                () -> service.deleteSection("unknown"),
+                () -> service.createPage("unknown"),
+                () -> service.createPage(work.id()),
+                () -> service.changePageText("unknown", "text"),
+                () -> service.changePageText(page, null),
+                () -> service.changePageColor("unknown", NoteColor.SKY),
+                () -> service.changePageColor(page, null),
+                () -> service.resetPageColor("unknown"),
+                () -> service.deletePage("unknown")));
+        while (service.canCreateSection()) {
+            service.createSection("Section");
+        }
+        refused.add(() -> service.createSection("Extra"));
+        service.save();
+
+        for (int i = 0; i < refused.size(); i++) {
+            Runnable operation = refused.get(i);
+            assertThrows(RuntimeException.class, operation::run, "operation " + i);
+            assertFalse(service.hasUnsavedChanges(), "operation " + i);
+        }
+    }
+
+    @Test
+    void uc11_afterAFailedSaveTheDataIsStillUnsavedUntilASuccessfulOne() {
+        sectionWithPages("Work", 1);
+        repository.error = new StorageException("disk is full");
+
+        assertThrows(StorageException.class, service::save);
+
+        assertTrue(service.hasUnsavedChanges());
+        repository.error = null;
+        service.save();
+        assertFalse(service.hasUnsavedChanges());
     }
 
     private static List<SectionWithPages> contentOf(NoteService service) {

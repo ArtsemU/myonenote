@@ -5,6 +5,7 @@ import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.desktop.ui.Appearance;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -14,8 +15,9 @@ import java.util.Map;
  * @param limits limits for {@code core}
  * @param appearance sizes and colors for {@code desktop}
  * @param dataFolder folder of the notes file, may not exist yet
+ * @param autosaveInterval how often changed notes are saved automatically
  */
-public record AppConfig(Limits limits, Appearance appearance, Path dataFolder) {
+public record AppConfig(Limits limits, Appearance appearance, Path dataFolder, Duration autosaveInterval) {
 
     /** @throws InvalidConfigException if the file or a value is missing or invalid */
     public static AppConfig read(Path file) {
@@ -36,6 +38,7 @@ public record AppConfig(Limits limits, Appearance appearance, Path dataFolder) {
                 properties.positiveInt("window.pages.width"),
                 properties.shade("text.color"),
                 shades);
-        return new AppConfig(limits, appearance, properties.path("data.folder"));
+        return new AppConfig(limits, appearance, properties.path("data.folder"),
+                Duration.ofMinutes(properties.positiveInt("autosave.interval-minutes")));
     }
 }

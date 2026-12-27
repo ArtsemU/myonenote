@@ -2,6 +2,8 @@ package io.github.artsemu.myonenote.desktop.ui;
 
 import io.github.artsemu.myonenote.core.service.NoteService;
 
+import java.time.Duration;
+
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
 import javafx.scene.layout.Region;
@@ -15,8 +17,9 @@ public final class DesktopUi {
     private DesktopUi() {
     }
 
-    public static void openMainWindow(NoteService service, Appearance appearance) {
-        start(() -> new MainWindow(service, appearance).show(new Stage()));
+    /** @param autosaveInterval how often changed notes are saved while the window is open */
+    public static void openMainWindow(NoteService service, Appearance appearance, Duration autosaveInterval) {
+        start(() -> new MainWindow(service, appearance, autosaveInterval).show(new Stage()));
     }
 
     /** Shows why the application cannot start. */

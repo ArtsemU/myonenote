@@ -6,8 +6,6 @@ import io.github.artsemu.myonenote.core.repository.SectionWithPages;
 import io.github.artsemu.myonenote.core.repository.StorageException;
 
 import java.io.IOException;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -59,7 +57,7 @@ public class JsonNoteRepository implements NoteRepository {
         } catch (JsonProcessingException e) {
             throw cannotRead(e.getOriginalMessage(), e);
         } catch (IOException e) {
-            throw cannotRead(reason(e), e);
+            throw cannotRead(ErrorReason.of(e), e);
         } catch (InvalidSectionException | IllegalArgumentException e) {
             throw cannotRead(e.getMessage(), e);
         }
@@ -73,7 +71,7 @@ public class JsonNoteRepository implements NoteRepository {
             Files.createDirectories(file.getParent());
             replaceFile(content);
         } catch (IOException e) {
-            throw new StorageException("Notes file " + file + " cannot be written: " + reason(e), e);
+            throw new StorageException("Notes file " + file + " cannot be written: " + ErrorReason.of(e), e);
         }
     }
 
@@ -102,17 +100,6 @@ public class JsonNoteRepository implements NoteRepository {
             }
             throw e;
         }
-    }
-
-    /** Without the paths where possible: the message already names the notes file. */
-    private static String reason(IOException e) {
-        if (e instanceof AccessDeniedException) {
-            return "access denied";
-        }
-        if (e instanceof FileSystemException problem && problem.getReason() != null) {
-            return problem.getReason().strip();
-        }
-        return e.toString();
     }
 
     private StorageException cannotRead(String reason, Exception cause) {

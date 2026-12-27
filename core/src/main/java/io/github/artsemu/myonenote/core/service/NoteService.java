@@ -35,6 +35,7 @@ public class NoteService {
     private final List<Section> sections = new ArrayList<>();
     /** Pages in creation order by section id. Every section has an entry, even without pages. */
     private final Map<String, List<Page>> pages = new HashMap<>();
+    private boolean unsavedChanges;
 
     /**
      * Starts with everything the repository has, even above the limits.
@@ -53,12 +54,18 @@ public class NoteService {
     /**
      * Saves all sections with their pages.
      *
-     * @throws StorageException if saving failed. The data here stays as it is, so saving can be repeated
+     * @throws StorageException if saving failed. The data here stays as it is and unsaved, so saving can be repeated
      */
     public void save() {
         repository.save(sections.stream()
                 .map(section -> new SectionWithPages(section, pagesOf(section.id())))
                 .toList());
+        unsavedChanges = false;
+    }
+
+    /** Tells whether something was changed since the last successful save, or since the start. */
+    public boolean hasUnsavedChanges() {
+        return unsavedChanges;
     }
 
     /** Tells whether the limit allows one more section. */
@@ -82,6 +89,7 @@ public class NoteService {
         checkNameLength(section);
         sections.add(section);
         pages.put(section.id(), new ArrayList<>());
+        unsavedChanges = true;
         return section;
     }
 
@@ -96,6 +104,7 @@ public class NoteService {
         Section renamed = refuseIfInvalid(() -> sections.get(index).withName(newName));
         checkNameLength(renamed);
         sections.set(index, renamed);
+        unsavedChanges = true;
     }
 
     /**
@@ -106,6 +115,7 @@ public class NoteService {
     public void changeSectionColor(String id, NoteColor color) {
         int index = indexOf(id);
         sections.set(index, refuseIfInvalid(() -> sections.get(index).withColor(color)));
+        unsavedChanges = true;
     }
 
     /**
@@ -116,6 +126,7 @@ public class NoteService {
     public void deleteSection(String id) {
         sections.remove(indexOf(id));
         pages.remove(id);
+        unsavedChanges = true;
     }
 
     /** Returns a read-only snapshot of the sections in creation order. */
@@ -145,6 +156,7 @@ public class NoteService {
         }
         Page page = new Page(UUID.randomUUID().toString(), "");
         pagesOf(sectionId).add(page);
+        unsavedChanges = true;
         return page;
     }
 
@@ -212,6 +224,7 @@ public class NoteService {
     public void deletePage(String id) {
         List<Page> sectionPages = pages.get(sectionIdOf(id));
         sectionPages.remove(indexOfPage(sectionPages, id));
+        unsavedChanges = true;
     }
 
     /** Returns the title for the list: a title above the limit is cut to the limit and gets an ellipsis. */
@@ -226,6 +239,7 @@ public class NoteService {
     private void replacePage(String id, Page changed) {
         List<Page> sectionPages = pages.get(sectionIdOf(id));
         sectionPages.set(indexOfPage(sectionPages, id), changed);
+        unsavedChanges = true;
     }
 
     private String sectionIdOf(String pageId) {
