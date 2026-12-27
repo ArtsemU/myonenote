@@ -22,6 +22,8 @@
 
 - Work only on the current version, do not run ahead. New ideas go to the report, not to the code.
 - Before working, look at what is actually in the code. Do not rely on memory.
+- Before you write that something is missing or not covered, search the project
+  for it and name the search in the report.
 - Ask for permission before: adding a dependency, changing the module structure, deleting a file.
 - Git is read-only for you: status, diff, log, show, blame, ls-files, rev-parse.
   The user makes all other Git changes. Do not work around blocked commands.
