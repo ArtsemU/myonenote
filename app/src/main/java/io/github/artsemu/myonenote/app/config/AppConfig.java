@@ -13,8 +13,9 @@ import java.util.Map;
  *
  * @param limits limits for {@code core}
  * @param appearance sizes and colors for {@code desktop}
+ * @param dataFolder folder of the notes file, may not exist yet
  */
-public record AppConfig(Limits limits, Appearance appearance) {
+public record AppConfig(Limits limits, Appearance appearance, Path dataFolder) {
 
     /** @throws InvalidConfigException if the file or a value is missing or invalid */
     public static AppConfig read(Path file) {
@@ -35,6 +36,6 @@ public record AppConfig(Limits limits, Appearance appearance) {
                 properties.positiveInt("window.pages.width"),
                 properties.shade("text.color"),
                 shades);
-        return new AppConfig(limits, appearance);
+        return new AppConfig(limits, appearance, properties.path("data.folder"));
     }
 }

@@ -2,11 +2,12 @@ package io.github.artsemu.myonenote.app;
 
 import io.github.artsemu.myonenote.app.config.AppConfig;
 import io.github.artsemu.myonenote.app.config.InvalidConfigException;
+import io.github.artsemu.myonenote.core.repository.StorageException;
 import io.github.artsemu.myonenote.core.service.NoteService;
 import io.github.artsemu.myonenote.desktop.ui.DesktopUi;
+import io.github.artsemu.myonenote.storage.file.JsonNoteRepository;
 
 import java.nio.file.Path;
-import java.time.Clock;
 
 /**
  * Entry point. Does not extend the JavaFX Application class: Java refuses to start such
@@ -16,6 +17,7 @@ public class Main {
 
     /** Relative to the working directory, which is the project root. */
     private static final Path CONFIG = Path.of("config", "app.properties");
+    private static final String NOTES_FILE = "notes.json";
 
     public static void main(String[] args) {
         AppConfig config;
@@ -25,7 +27,13 @@ public class Main {
             DesktopUi.showStartupError(e.getMessage());
             return;
         }
-        NoteService service = new NoteService(Clock.systemUTC(), config.limits());
+        NoteService service;
+        try {
+            service = new NoteService(config.limits(), new JsonNoteRepository(config.dataFolder().resolve(NOTES_FILE)));
+        } catch (StorageException e) {
+            DesktopUi.showStartupError(e.getMessage());
+            return;
+        }
         DesktopUi.openMainWindow(service, config.appearance());
     }
 }

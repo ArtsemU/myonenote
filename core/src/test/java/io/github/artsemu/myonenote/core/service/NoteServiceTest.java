@@ -3,18 +3,20 @@ package io.github.artsemu.myonenote.core.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.artsemu.myonenote.core.model.Limits;
 import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.core.model.Page;
 import io.github.artsemu.myonenote.core.model.Section;
+import io.github.artsemu.myonenote.core.repository.NoteRepository;
+import io.github.artsemu.myonenote.core.repository.SectionWithPages;
+import io.github.artsemu.myonenote.core.repository.StorageException;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -25,16 +27,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class NoteServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-01-02T03:04:05Z");
-
     private static final int MAX_SECTIONS = 4;
     private static final int MAX_NAME_LENGTH = 20;
     private static final int MAX_PAGES = 3;
     private static final int MAX_TITLE_LENGTH = 10;
 
-    private final NoteService service = new NoteService(
-            new TestClock(), new Limits(MAX_SECTIONS, MAX_NAME_LENGTH, MAX_PAGES, MAX_TITLE_LENGTH));
-    private Instant currentTime = NOW;
+    private static final Limits LIMITS = new Limits(MAX_SECTIONS, MAX_NAME_LENGTH, MAX_PAGES, MAX_TITLE_LENGTH);
+
+    private final MemoryRepository repository = new MemoryRepository();
+    private final NoteService service = new NoteService(LIMITS, repository);
 
     @Test
     void uc2_newSectionAppearsAtTheEndOfTheList() {
@@ -46,12 +47,11 @@ class NoteServiceTest {
     }
 
     @Test
-    void uc2_newSectionHasIdNameAndCreationDate() {
+    void uc2_newSectionHasIdAndName() {
         Section section = service.createSection("Work");
 
         assertFalse(section.id().isBlank());
         assertEquals("Work", section.name());
-        assertEquals(NOW, section.createdAt());
         assertEquals(List.of(section), service.sections());
     }
 
@@ -163,33 +163,16 @@ class NoteServiceTest {
 
     @Test
     void bugInCodeIsNotTurnedIntoARefusalAndChangesNothing() {
-        currentTime = null;
+        Section section = sectionWithPages("Work", 1);
+        List<Page> before = service.pages(section.id());
+        String pageId = before.get(0).id();
 
-        var error = assertThrows(IllegalArgumentException.class, () -> service.createSection("Work"));
+        assertThrowsExactly(IllegalArgumentException.class, () -> service.changeSectionColor(section.id(), null));
+        assertThrowsExactly(IllegalArgumentException.class, () -> service.changePageColor(pageId, null));
+        assertThrowsExactly(IllegalArgumentException.class, () -> service.changePageText(pageId, null));
 
-        assertEquals("Section creation date is required", error.getMessage());
-        assertEquals(List.of(), service.sections());
-    }
-
-    @Test
-    void creationDateIsTheClockTimeWhenTheClockMovesForward() {
-        service.createSection("Work");
-        currentTime = NOW.plusSeconds(60);
-
-        assertEquals(NOW.plusSeconds(60), service.createSection("Home").createdAt());
-    }
-
-    @ParameterizedTest
-    @ValueSource(longs = {0, -60})
-    void newSectionIsLaterThanAllExistingOnesWhenTheClockDoesNotMoveForward(long clockShiftSeconds) {
-        service.createSection("Work");
-        currentTime = NOW.plusSeconds(clockShiftSeconds);
-        service.createSection("Home");
-        service.createSection("Archive");
-
-        List<Instant> dates = service.sections().stream().map(Section::createdAt).toList();
-        assertTrue(dates.get(1).isAfter(dates.get(0)), dates.toString());
-        assertTrue(dates.get(2).isAfter(dates.get(1)), dates.toString());
+        assertEquals(List.of(section), service.sections());
+        assertEquals(before, service.pages(section.id()));
     }
 
     @Test
@@ -201,7 +184,7 @@ class NoteServiceTest {
 
         service.renameSection(home.id(), "Family");
 
-        Section expected = new Section(home.id(), "Family", NoteColor.GREEN, home.createdAt());
+        Section expected = new Section(home.id(), "Family", NoteColor.GREEN);
         assertEquals(List.of(work, expected, archive), service.sections());
     }
 
@@ -274,7 +257,7 @@ class NoteServiceTest {
 
         service.changeSectionColor(home.id(), color);
 
-        Section expected = new Section(home.id(), "Home", color, home.createdAt());
+        Section expected = new Section(home.id(), "Home", color);
         assertEquals(List.of(work, expected, archive), service.sections());
     }
 
@@ -683,6 +666,94 @@ class NoteServiceTest {
         assertEquals(List.of(before.get(1), before.get(2), created), service.pages(section.id()));
     }
 
+    @Test
+    void uc1_startsEmptyIfNothingWasSaved() {
+        assertEquals(List.of(), service.sections());
+        assertTrue(service.canCreateSection());
+    }
+
+    @Test
+    void uc1_startsWithAllSavedDataInTheSameOrderAndSavesNothing() {
+        List<SectionWithPages> saved = List.of(
+                new SectionWithPages(new Section("s2", "Work", NoteColor.SKY),
+                        List.of(new Page("p3", "three", NoteColor.LIME), new Page("p1", ""))),
+                new SectionWithPages(new Section("s1", "Home", NoteColor.RED), List.of()));
+        repository.saved = saved;
+
+        NoteService restarted = new NoteService(LIMITS, repository);
+
+        assertEquals(saved, contentOf(restarted));
+        assertEquals(0, repository.saveCount);
+    }
+
+    @Test
+    void uc1_dataAboveTheLimitsIsLoadedWholeAndOnlyCreatingIsBlocked() {
+        List<Page> pages = new ArrayList<>();
+        for (int i = 1; i <= MAX_PAGES + 1; i++) {
+            pages.add(new Page("p" + i, "text " + i));
+        }
+        List<SectionWithPages> saved = new ArrayList<>();
+        saved.add(new SectionWithPages(
+                new Section("s0", "a".repeat(MAX_NAME_LENGTH + 1), NoteColor.RED), pages));
+        for (int i = 1; i <= MAX_SECTIONS; i++) {
+            saved.add(new SectionWithPages(new Section("s" + i, "Section " + i, NoteColor.RED), List.of()));
+        }
+        repository.saved = List.copyOf(saved);
+
+        NoteService restarted = new NoteService(LIMITS, repository);
+
+        assertEquals(saved, contentOf(restarted));
+        assertFalse(restarted.canCreateSection());
+        assertFalse(restarted.canCreatePage("s0"));
+        restarted.changePageText("p1", "new");
+        restarted.changeSectionColor("s0", NoteColor.SKY);
+        restarted.deletePage("p2");
+        assertEquals(List.of(new Page("p1", "new"), pages.get(2), pages.get(3)), restarted.pages("s0"));
+    }
+
+    @Test
+    void uc1_loadingErrorIsPassedOn() {
+        repository.error = new StorageException("broken");
+
+        assertSame(repository.error,
+                assertThrows(StorageException.class, () -> new NoteService(LIMITS, repository)));
+    }
+
+    @Test
+    void uc12_saveWritesAllSectionsAndPagesAsTheyAreNow() {
+        Section work = sectionWithPages("Work", 3);
+        Section home = service.createSection("Home");
+        service.deletePage(service.pages(work.id()).get(0).id());
+        service.changePageColor(service.pages(work.id()).get(1).id(), NoteColor.LIME);
+        service.renameSection(home.id(), "Family");
+
+        service.save();
+
+        assertEquals(contentOf(service), repository.saved);
+        assertEquals(contentOf(service), contentOf(new NoteService(LIMITS, repository)));
+    }
+
+    @Test
+    void uc12_ifSavingFailsTheDataStaysAndCanBeChangedAndSavedAgain() {
+        Section section = sectionWithPages("Work", 2);
+        List<SectionWithPages> before = contentOf(service);
+        repository.error = new StorageException("disk is full");
+
+        assertSame(repository.error, assertThrows(StorageException.class, service::save));
+
+        assertEquals(before, contentOf(service));
+        service.createPage(section.id());
+        repository.error = null;
+        service.save();
+        assertEquals(contentOf(service), repository.saved);
+    }
+
+    private static List<SectionWithPages> contentOf(NoteService service) {
+        return service.sections().stream()
+                .map(section -> new SectionWithPages(section, service.pages(section.id())))
+                .toList();
+    }
+
     private Section sectionWithPages(String name, int count) {
         Section section = service.createSection(name);
         for (int i = 1; i <= count; i++) {
@@ -700,22 +771,30 @@ class NoteServiceTest {
         return service.sections().stream().map(Section::name).toList();
     }
 
-    /** Shows {@link #currentTime}, which a test can move in any direction. */
-    private class TestClock extends Clock {
+    /** Keeps the notes in memory. Fails while {@link #error} is set. */
+    private static class MemoryRepository implements NoteRepository {
+
+        private List<SectionWithPages> saved = List.of();
+        private int saveCount;
+        private StorageException error;
 
         @Override
-        public Instant instant() {
-            return currentTime;
+        public List<SectionWithPages> load() {
+            failIfAsked();
+            return saved;
         }
 
         @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
+        public void save(List<SectionWithPages> sections) {
+            failIfAsked();
+            saved = sections;
+            saveCount++;
         }
 
-        @Override
-        public Clock withZone(ZoneId zone) {
-            throw new UnsupportedOperationException();
+        private void failIfAsked() {
+            if (error != null) {
+                throw error;
+            }
         }
     }
 }

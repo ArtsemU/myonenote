@@ -68,7 +68,8 @@ class SectionsArea extends VBox {
         getChildren().addAll(list, renameError, createButton, limitHint, nameForm);
         showError(renameError, "");
         closeNameForm();
-        refresh(null);
+        List<Section> sections = service.sections();
+        refresh(sections.isEmpty() ? null : sections.get(0).id());
     }
 
     private VBox createNameForm() {

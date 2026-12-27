@@ -22,6 +22,7 @@ class MainWindow {
         PagesArea pages = new PagesArea(service, appearance, editor);
         fixWidth(pages, appearance.pagesWidth());
         SectionsArea sections = new SectionsArea(service, appearance, pages::show);
+        sections.getChildren().add(new SaveArea(service));
         fixWidth(sections, appearance.sectionsWidth());
 
         root = new HBox(sections, pages, editor);

@@ -1,6 +1,6 @@
 # ADR 0003: One section is one folder
 
-Status: accepted
+Status: replaced by ADR 0005 (`0005-one-notes-file.md`), never implemented
 
 ## Context
 

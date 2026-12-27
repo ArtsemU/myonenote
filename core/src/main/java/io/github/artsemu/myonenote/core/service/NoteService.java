@@ -5,9 +5,10 @@ import io.github.artsemu.myonenote.core.model.Limits;
 import io.github.artsemu.myonenote.core.model.NoteColor;
 import io.github.artsemu.myonenote.core.model.Page;
 import io.github.artsemu.myonenote.core.model.Section;
+import io.github.artsemu.myonenote.core.repository.NoteRepository;
+import io.github.artsemu.myonenote.core.repository.SectionWithPages;
+import io.github.artsemu.myonenote.core.repository.StorageException;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,15 +30,35 @@ public class NoteService {
     private static final NoteColor NEW_SECTION_COLOR = NoteColor.RED;
     private static final String CUT_MARK = "\u2026";
 
-    private final Clock clock;
     private final Limits limits;
+    private final NoteRepository repository;
     private final List<Section> sections = new ArrayList<>();
     /** Pages in creation order by section id. Every section has an entry, even without pages. */
     private final Map<String, List<Page>> pages = new HashMap<>();
 
-    public NoteService(Clock clock, Limits limits) {
-        this.clock = Objects.requireNonNull(clock);
+    /**
+     * Starts with everything the repository has, even above the limits.
+     *
+     * @throws StorageException if the notes cannot be loaded
+     */
+    public NoteService(Limits limits, NoteRepository repository) {
         this.limits = Objects.requireNonNull(limits);
+        this.repository = Objects.requireNonNull(repository);
+        for (SectionWithPages loaded : repository.load()) {
+            sections.add(loaded.section());
+            pages.put(loaded.section().id(), new ArrayList<>(loaded.pages()));
+        }
+    }
+
+    /**
+     * Saves all sections with their pages.
+     *
+     * @throws StorageException if saving failed. The data here stays as it is, so saving can be repeated
+     */
+    public void save() {
+        repository.save(sections.stream()
+                .map(section -> new SectionWithPages(section, pagesOf(section.id())))
+                .toList());
     }
 
     /** Tells whether the limit allows one more section. */
@@ -57,7 +78,7 @@ public class NoteService {
                     "There can be at most " + limits.maxSections() + " sections");
         }
         Section section = refuseIfInvalid(() -> new Section(
-                UUID.randomUUID().toString(), name, NEW_SECTION_COLOR, nextCreationDate()));
+                UUID.randomUUID().toString(), name, NEW_SECTION_COLOR));
         checkNameLength(section);
         sections.add(section);
         pages.put(section.id(), new ArrayList<>());
@@ -84,7 +105,7 @@ public class NoteService {
      */
     public void changeSectionColor(String id, NoteColor color) {
         int index = indexOf(id);
-        sections.set(index, sections.get(index).withColor(color));
+        sections.set(index, refuseIfInvalid(() -> sections.get(index).withColor(color)));
     }
 
     /**
@@ -258,15 +279,5 @@ public class NoteService {
             throw new OperationRefusedException(
                     "Section name must be at most " + limits.maxNameLength() + " characters");
         }
-    }
-
-    /** Sections are ordered by creation date, so the last one has the latest date. */
-    private Instant nextCreationDate() {
-        Instant now = clock.instant();
-        if (sections.isEmpty()) {
-            return now;
-        }
-        Instant latest = sections.get(sections.size() - 1).createdAt();
-        return now.isAfter(latest) ? now : latest.plusNanos(1);
     }
 }

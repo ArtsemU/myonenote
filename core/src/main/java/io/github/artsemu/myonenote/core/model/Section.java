@@ -1,7 +1,5 @@
 package io.github.artsemu.myonenote.core.model;
 
-import java.time.Instant;
-
 /**
  * A section of notes. Immutable, so holding one does not allow changing the data.
  * Checks itself: an invalid section cannot be created anywhere. Limits from config
@@ -10,13 +8,12 @@ import java.time.Instant;
  * @param id required
  * @param name trimmed on creation, must not be empty
  * @param color required
- * @param createdAt required
  */
-public record Section(String id, String name, NoteColor color, Instant createdAt) {
+public record Section(String id, String name, NoteColor color) {
 
     /**
      * @throws InvalidSectionException if the name is empty
-     * @throws IllegalArgumentException if the id, the color or the creation date is missing, which is a bug in code
+     * @throws IllegalArgumentException if the id or the color is missing, which is a bug in code
      */
     public Section {
         if (id == null || id.isBlank()) {
@@ -29,16 +26,13 @@ public record Section(String id, String name, NoteColor color, Instant createdAt
         if (color == null) {
             throw new IllegalArgumentException("Section color is required");
         }
-        if (createdAt == null) {
-            throw new IllegalArgumentException("Section creation date is required");
-        }
     }
 
     public Section withName(String newName) {
-        return new Section(id, newName, color, createdAt);
+        return new Section(id, newName, color);
     }
 
     public Section withColor(NoteColor newColor) {
-        return new Section(id, name, newColor, createdAt);
+        return new Section(id, name, newColor);
     }
 }

@@ -3,6 +3,7 @@ package io.github.artsemu.myonenote.app.config;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Properties;
 import java.util.regex.Pattern;
@@ -53,6 +54,15 @@ class PropertiesFile {
             throw invalid(key, value, "a color as #RRGGBB");
         }
         return value;
+    }
+
+    Path path(String key) {
+        String value = required(key);
+        try {
+            return Path.of(value);
+        } catch (InvalidPathException e) {
+            throw invalid(key, value, "a path");
+        }
     }
 
     private String required(String key) {
